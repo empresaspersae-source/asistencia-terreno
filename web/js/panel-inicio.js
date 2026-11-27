@@ -6,7 +6,7 @@ import {
 } from './panel-base.js';
 import { barrasH, columnas, variacion } from './panel-graficos.js';
 import { faltantes } from './documentos.js';
-import { alertasTelefono } from './panel-salud.js';
+import { alertasTelefono, espacioNube, tileEspacio, nivelEspacio } from './panel-salud.js';
 import { pendientesRapidas } from './panel-rapidas.js';
 
 const presentesDe = (lista) => new Set(lista.map(a => a.rutK));
@@ -20,6 +20,7 @@ export function iniciarInicio() {
     $('iDia').value = b.dataset.idia === 'ayer' ? sumarDias(fechaLocal(), -1) : fechaLocal();
     renderInicio();
   }));
+  $('iKpis').addEventListener('click', (ev) => { if (ev.target.closest('[data-ir-salud]')) nav.ir('salud'); });
   $('iAlertas').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-ir]'); if (!b) return;
     nav.ir(b.dataset.ir, { filtro: b.dataset.filtro });
@@ -79,7 +80,8 @@ export async function renderInicio() {
     tile('% asistencia', esperados.size ? `${pct(llegaron, esperados.size)}%` : '—', `${num(llegaron)} de ${num(esperados.size)} esperados`),
     tile('Ingresos nuevos', num(nuevos.length), 'personas agregadas ese día'),
     tile('Marcadas sin señal', num(sinSenal), 'se guardaron offline y ya llegaron'),
-  ].join('');
+  ].join('') + '<div id="iEspacio" class="kpi-hueco"></div>';
+  const pEspacio = espacioNube().then(s => { const h = $('iEspacio'); if (h) h.outerHTML = tileEspacio(s, { enlace: !!s }); e.espacio = s; });
   $('iComparar').innerHTML = [
     variacion(presentes.size, nAyer, 'vs. ayer'),
     variacion(presentes.size, nSemana, `vs. ${diaSemana(sumarDias(dia, -7))} pasado`),
@@ -123,7 +125,7 @@ export async function renderInicio() {
       tip: `<strong>${diaSemana(f)} ${formatearFecha(f)}</strong><br>${num(n)} presentes` };
   }), { vacio: 'Sin asistencia en estos días.' });
 
-  await cargarTelefonos();
+  await Promise.all([cargarTelefonos(), pEspacio]);
   renderAlertas(dia, hoy, rapidasPend);
 }
 
@@ -160,6 +162,8 @@ function renderAlertas(dia, hoy, rapidas = []) {
   const bloqueadosHoy = [...presentesDe(hoy)].filter(k => e.porRutK.get(k)?.estado === 'BLOQUEADO').length;
   if (bloqueadosHoy) alertas.push(['critical', '🚫', `${num(bloqueadosHoy)} ${bloqueadosHoy === 1 ? 'persona bloqueada tiene' : 'personas bloqueadas tienen'} marca este día (marcada antes del bloqueo)`, 'personas', 'bloqueados']);
 
+  const esp = e.espacio && nivelEspacio(e.espacio);
+  if (esp && esp !== 'ok') alertas.push([esp === 'critico' ? 'critical' : 'warning', '💾', `Almacenamiento en la nube ${esp === 'critico' ? 'casi lleno' : 'sobre el 70 %'}: quedan ${Math.round((1 - e.espacio.porcentaje) * 100)} % libre`, 'salud', '']);
   const telAlerta = (e.telefonos || []).filter(d => alertasTelefono(d).length);
   if (telAlerta.length) {
     const grave = telAlerta.some(d => alertasTelefono(d).some(([n]) => n !== 'warning'));

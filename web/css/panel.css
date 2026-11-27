@@ -278,3 +278,7 @@ tr.anulada-fila td:last-child, tr.anulada-fila td:first-child { text-decoration:
 .rap-error[hidden] { display: none; }
 .rap-doc { justify-items: start; }
 .rap-doc select { min-width: 220px; }
+.kpi-espacio { text-align: left; font: inherit; color: inherit; }
+button.kpi-espacio { cursor: pointer; }
+button.kpi-espacio:hover { border-color: var(--serie); }
+.kpi-hueco { min-height: 92px; border-radius: var(--radio); background: var(--superficie); border: 1px dashed var(--linea); }

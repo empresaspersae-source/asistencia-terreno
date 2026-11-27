@@ -89,7 +89,7 @@ async function calcularSalud({ forzar = false } = {}) {
   const datos = {
     calculadoEn: new Date().toISOString(),
     fotos: { cantidad: blobsN, bytes: blobsBytes, porMes: porMesBlob },
-    tablas, tablasBytes, usado, cuotaGB, porcentaje: cuota ? usado / cuota : 0,
+    tablas, tablasBytes, usado, cuotaGB, cuota, libre, porcentaje: cuota ? usado / cuota : 0,
     asistenciasPorMes: asisPorMes, crecimientoMensual, mesesBase: meses,
     mesesRestantes: crecimientoMensual > 0 ? Math.floor(libre / crecimientoMensual) : null,
   };

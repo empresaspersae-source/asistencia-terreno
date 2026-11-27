@@ -3,7 +3,9 @@ import { CONFIG } from './config.js';
 import { $, e, fuente, conServidor, escapeHtml, num, pct, nombreEmpresa, nombreMes, MESES } from './panel-base.js';
 import { columnas } from './panel-graficos.js';
 
-const bytes = (b) => b >= 1e9 ? `${(b / 1e9).toFixed(2).replace('.', ',')} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.round((b || 0) / 1e3)} KB`;
+// Unidades binarias (1 GB = 1024³ bytes), las mismas con que se define la cuota
+const GB = 1024 ** 3, MB = 1024 ** 2;
+export const bytes = (b) => b >= GB ? `${(b / GB).toFixed(2).replace('.', ',')} GB` : b >= MB ? `${(b / MB).toFixed(1).replace('.', ',')} MB` : `${Math.round((b || 0) / 1024)} KB`;
 const hace = (iso) => {
   if (!iso) return '—';
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -28,6 +30,35 @@ export function alertasTelefono(d) {
   return a;
 }
 
+/** Espacio en la nube (cálculo del servidor, que se renueva cada 10 min). Lo usan Inicio y Salud. */
+let espacio = null, espacioEn = 0, enCurso = null;
+export async function espacioNube({ forzar = false } = {}) {
+  if (conServidor && !e.usuario) return null;
+  if (!forzar && espacio && Date.now() - espacioEn < 600000) return espacio;
+  if (!forzar && enCurso) return enCurso;
+  enCurso = fuente.salud(forzar).then(s => { espacio = s; espacioEn = Date.now(); return s; }).catch(() => espacio).finally(() => { enCurso = null; });
+  return enCurso;
+}
+const libreDe = (s) => s.libre ?? Math.max(0, (s.cuota ?? s.cuotaGB * GB) - (s.usado || 0));
+export const nivelEspacio = (s) => { const p = Math.round((s.porcentaje || 0) * 100); return p >= 90 ? 'critico' : p >= 70 ? 'alto' : 'ok'; };
+const duracion = (s) => s.mesesRestantes === null || s.mesesRestantes === undefined ? 'aún sin ritmo de crecimiento medible'
+  : `alcanza para ${s.mesesRestantes > 120 ? 'más de 10 años' : `${num(s.mesesRestantes)} ${s.mesesRestantes === 1 ? 'mes' : 'meses'}`} a este ritmo`;
+
+/** Recuadro "Almacenamiento disponible" (mismo formato que los demás indicadores). */
+export function tileEspacio(s, { enlace = false } = {}) {
+  if (!s) return `<div class="kpi kpi-espacio"><span class="kpi-t">Espacio disponible</span><strong class="kpi-v kpi-txt">—</strong>
+    <span class="kpi-d">${conServidor && !e.usuario ? '<a href="/.auth/login/aad?post_login_redirect_uri=/panel.html">Inicia sesión</a> para verlo' : 'No se pudo calcular'}</span></div>`;
+  const p = Math.round((s.porcentaje || 0) * 100), nivel = nivelEspacio(s);
+  const Etiq = enlace ? 'button' : 'div';
+  return `<${Etiq} ${enlace ? 'type="button" data-ir-salud' : ''} class="kpi kpi-espacio ${nivel !== 'ok' ? 'atencion' : ''}" ${enlace ? 'title="Ver detalle en Salud"' : ''}>
+    <span class="kpi-t">Espacio disponible</span>
+    <strong class="kpi-v kpi-txt">${bytes(libre_(s))}</strong>
+    <span class="kpi-d">de ${num(s.cuotaGB)} GB (usado ${p} %) · ${duracion(s)}</span>
+    <span class="est-barra ${nivel}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="Uso del almacenamiento"><span style="width:${Math.max(1, p)}%"></span></span>
+  </${Etiq}>`;
+}
+const libre_ = libreDe;
+
 export function iniciarSalud() {
   $('saRecalcular').addEventListener('click', () => cargarSalud(true));
 }
@@ -38,7 +69,7 @@ export async function cargarSalud(recalcular = false) {
     $('saTelefonos').innerHTML = ''; return;
   }
   $('saNube').innerHTML = '<p class="p-cargando">Calculando el uso del almacenamiento…</p>';
-  const [s, disp] = await Promise.all([fuente.salud(recalcular).catch(err => ({ error: err.message })), fuente.dispositivos().catch(() => [])]);
+  const [s, disp] = await Promise.all([espacioNube({ forzar: recalcular }).then(x => x || { error: 'sin datos' }).catch(err => ({ error: err.message })), fuente.dispositivos().catch(() => [])]);
   renderNube(s);
   renderTelefonos(disp);
 }
@@ -54,6 +85,7 @@ function renderNube(s) {
   $('saNube').innerHTML = `
     ${s.vistaPrevia ? '<p class="nota">Vista previa: se calcula con lo guardado en este navegador.</p>' : ''}
     <div class="kpis">
+      ${tileEspacio(s)}
       <div class="kpi principal"><span class="kpi-t">Espacio usado</span><strong class="kpi-v">${bytes(s.usado)}</strong>
         <span class="kpi-d">${p} % de la cuota de ${num(s.cuotaGB)} GB</span>
         <span class="est-barra ${nivel}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="Uso de la cuota"><span style="width:${Math.max(1, p)}%"></span></span></div>
