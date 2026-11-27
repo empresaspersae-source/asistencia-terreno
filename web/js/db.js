@@ -2,7 +2,7 @@
 import { compactar, normalizar } from './utils.js';
 
 const DB_NAME = 'asistencia_terreno';
-const DB_VERSION = 6; // v2: RUT y sync · v3: contratistas en terreno · v4: fotos · v5: multiempresa · v6: eventos (auditoría)
+const DB_VERSION = 7; // v2: RUT y sync · v3: contratistas en terreno · v4: fotos · v5: multiempresa · v6: eventos (auditoría) · v7: asistencia rápida
 
 export const STORES = {
   TRAB: 'trabajadores',
@@ -13,6 +13,7 @@ export const STORES = {
   DOCS: 'documentos',
   EMP: 'empresas',
   EVT: 'eventos', // Fase 3: inicio/cierre de sesión, cambio de empresa y errores, para la bitácora central
+  RAP: 'rapidas', // asistencia rápida: foto + contratista ahora, RUT y nombre después
 };
 
 // Los registros anteriores a la Fase 1 pertenecen a esta empresa
@@ -107,6 +108,14 @@ export function openDB() {
       if (!db.objectStoreNames.contains(STORES.EVT)) {
         const s = db.createObjectStore(STORES.EVT, { keyPath: 'id' });
         s.createIndex('syncStatus', 'syncStatus');
+      }
+      // v7: asistencia rápida (sin RUT todavía). La foto viaja aparte (fotoSync) para no atrasar los datos.
+      if (!db.objectStoreNames.contains(STORES.RAP)) {
+        const s = db.createObjectStore(STORES.RAP, { keyPath: 'id' });
+        s.createIndex('syncStatus', 'syncStatus');
+        s.createIndex('fotoSync', 'fotoSync');
+        s.createIndex('empresa_estado', ['empresaId', 'estado']);
+        s.createIndex('empresa_fecha', ['empresaId', 'fecha']);
       }
       if (ev.oldVersion > 0 && ev.oldVersion < 5) {
         asis.openCursor().onsuccess = (e) => {

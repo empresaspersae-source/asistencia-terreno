@@ -1,6 +1,6 @@
 // service-worker.js — Permite abrir la aplicación sin Internet.
 // IMPORTANTE: al publicar una nueva versión, cambia CACHE_VERSION.
-const CACHE_VERSION = 'asistencia-v3.2.0';
+const CACHE_VERSION = 'asistencia-v3.3.0';
 
 const ARCHIVOS = [
   './',
@@ -21,6 +21,7 @@ const ARCHIVOS = [
   './js/auth.js',
   './js/documentos.js',
   './js/salud-telefono.js',
+  './js/rapidas.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',

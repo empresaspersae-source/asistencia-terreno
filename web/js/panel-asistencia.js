@@ -4,6 +4,7 @@ import {
   normalizar, nombreEmpresa, colorEmpresa, nombreContratista, METODOS, nav, aviso, fuente, exigirEdicion, SIN_SESION,
 } from './panel-base.js';
 import { descargarXlsx, descargarCsv } from './xlsx.js';
+import { renderAvisoRapidas, abrirRapidas } from './panel-rapidas.js';
 
 const v = { vista: 'lista', lista: [], filtradas: [], limite: PASO, limiteP: PASO, soloDobles: false };
 const MAX_MATRIZ = 31;
@@ -42,7 +43,8 @@ const reiniciarLimites = () => { v.limite = PASO; v.limiteP = PASO; };
 function marcarAtajo(tipo) { document.querySelectorAll('[data-arango]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.arango === tipo))); }
 
 /** Llamado desde otras secciones (alertas, fichas). */
-export function filtrarAsistencia({ filtro, contratistaId, persona } = {}) {
+export async function filtrarAsistencia({ filtro, contratistaId, persona } = {}) {
+  if (filtro === 'rapidas') { await cargar(); return abrirRapidas(); }
   if (filtro === 'dobles') { v.soloDobles = true; const [d, h] = rango('hoy'); $('aDesde').value = d; $('aHasta').value = h; marcarAtajo('hoy'); }
   if (contratistaId !== undefined) $('aCont').value = contratistaId;
   if (persona !== undefined) $('aPersona').value = persona;
@@ -70,6 +72,7 @@ export async function cargar() {
   sel.value = usuarios.includes(actual) ? actual : '';
   reiniciarLimites();
   render();
+  renderAvisoRapidas();
 }
 
 function filtrar() {

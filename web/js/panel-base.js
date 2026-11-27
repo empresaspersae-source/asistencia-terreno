@@ -5,6 +5,8 @@ import { CONFIG } from './config.js';
 import { STORES, EMPRESA_POR_DEFECTO, getAll, get, put, getAllByIndex, setMeta, getMeta, marcarAsistenciaAnulada } from './db.js';
 import { listarEmpresas, empresasDe } from './empresas.js';
 import { fechaLocal, formatearFecha, escapeHtml, normalizar, generarUUID, calcularDV } from './utils.js';
+import { identificarRapida as identificarRapidaLocal } from './rapidas.js';
+import { crearTrabajador } from './trabajadores.js';
 
 export const $ = (id) => document.getElementById(id);
 export const conServidor = Boolean(CONFIG.apiBase);
@@ -114,6 +116,11 @@ const servidor = {
   dispositivos: () => api('/v2/dispositivos'),
   salud: (recalcular) => api(`/v2/salud${recalcular ? '?recalcular=1' : ''}`),
   eventoPanel: (ev) => enviar('/v2/eventos/lote', { eventos: [ev] }),
+  // Asistencia rápida (foto + contratista, se identifica después)
+  rapidas: (emp, d, h, estado = '') => api(`/v2/rapidas?empresa=${emp}&desde=${d}&hasta=${h}${estado ? `&estado=${estado}` : ''}`),
+  identificarRapida: (datos) => enviar('/v2/rapidas/identificar', datos),
+  descartarRapida: (datos) => enviar('/v2/rapidas/descartar', datos),
+  urlFotoRapida: async (r) => `${CONFIG.apiBase}/v2/rapidas/foto/${encodeURIComponent(r.empresaId)}/${r.fecha}/${r.id}`,
 };
 
 /* ---------------- Fuente: este navegador (vista previa) ---------------- */
@@ -295,6 +302,33 @@ const local = {
       asistenciasPorMes: porMes, crecimientoMensual: crec, mesesBase: meses, mesesRestantes: crec ? Math.floor((cuota - usado) / crec) : null, vistaPrevia: true };
   },
   eventoPanel: async () => ({ aceptados: [] }),
+  rapidas: async (emp, d, h, estado = '') => (await getAll(STORES.RAP))
+    .filter(r => r.fecha >= d && r.fecha <= h && (emp === TODAS || r.empresaId === emp) && (!estado || r.estado === estado))
+    .map(({ blob, miniatura, ...r }) => ({ ...r, conFoto: !!(blob || miniatura) }))
+    .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)),
+  identificarRapida: async ({ id, rut, nombres, apellidos, contratistaId }) => {
+    const r = await get(STORES.RAP, id);
+    if (!r) throw new Error('No se encontró la asistencia rápida');
+    const v = revisarRut(rut); if (!v.ok) throw new Error(`RUT inválido: ${v.error}`);
+    const yo = { id: 'PANEL', nombre: 'Vista previa' };
+    let t = (await getAll(STORES.TRAB)).find(x => rutClave(x.rut) === v.rutK);
+    const cont = (await get(STORES.CONT, contratistaId || r.contratistaId)) || { id: r.contratistaId, nombre: r.contratista };
+    if (!t) {
+      if (!nombres || !apellidos) throw new Error('Persona nueva: escribe nombres y apellidos');
+      const c = await crearTrabajador({ rut: v.rut, nombres, apellidos, contratistaId: cont.id, empresas: [r.empresaId] }, yo);
+      if (!c.ok) throw new Error(c.error); t = c.trabajador;
+    }
+    const res = await identificarRapidaLocal(r, { trabajador: t, contratista: cont }, yo);
+    return { ok: true, resultado: res.resultado, nombre: t.nombre, rut: t.rut };
+  },
+  descartarRapida: async ({ id, motivo }) => {
+    if (!motivo) throw new Error('Indica el motivo');
+    const r = await get(STORES.RAP, id);
+    if (!r || r.estado !== 'PENDIENTE') throw new Error('Ya no está pendiente');
+    await put(STORES.RAP, { ...r, estado: 'DESCARTADA', motivoDescarte: motivo, resueltaPorNombre: 'Vista previa', resueltaEn: ahora() });
+    return { ok: true };
+  },
+  urlFotoRapida: async (r) => { const x = await get(STORES.RAP, r.id); return x && (x.blob || x.miniatura) ? URL.createObjectURL(x.blob || x.miniatura) : ''; },
 };
 
 /** Etiquetas de la bitácora (las mismas que entrega el servidor). */
@@ -305,6 +339,7 @@ export const TIPOS_AUDITORIA = {
   CONTRATISTA_CREADO: 'Contratista creado', CONTRATISTA_MODIFICADO: 'Contratista modificado', DOCUMENTO_SUBIDO: 'Documento subido',
   DOCUMENTO_VENCIMIENTO: 'Vencimiento de documento', INICIO_SESION: 'Inicio de sesión (teléfono)', CIERRE_SESION: 'Cierre de sesión (teléfono)',
   INICIO_SESION_PANEL: 'Inicio de sesión (panel)', CAMBIO_EMPRESA: 'Cambio de empresa', IMPORTACION: 'Importación', MIGRACION: 'Migración',
+  RAPIDA_REGISTRADA: 'Asistencia rápida (sin identificar)', RAPIDA_IDENTIFICADA: 'Asistencia rápida identificada', RAPIDA_DESCARTADA: 'Asistencia rápida descartada',
 };
 
 export const fuente = conServidor ? servidor : local;
@@ -352,7 +387,7 @@ export function estadoVencimiento(vence, hoy = fechaLocal()) {
   return 'vigente';
 }
 
-export const METODOS = { MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco', IMPORTADO: 'Sistema anterior' };
+export const METODOS = { MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco', IMPORTADO: 'Sistema anterior', RAPIDA: 'Asistencia rápida (foto)' };
 export const ESTADOS = { ACTIVO: 'Activo', INACTIVO: 'Inactivo', BLOQUEADO: 'Bloqueado', FUSIONADA: 'Fusionada' };
 export const TIPOS_DOC_CONT = { CONTRATO: 'Contrato', F30: 'Certificado F30', F30_1: 'Certificado F30-1', SEGURO: 'Seguro / mutual', OTRO: 'Otro' };
 

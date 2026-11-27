@@ -91,6 +91,11 @@ export async function estadoAlmacenamiento() {
     fotos++; fotosBytes += d.blob.size || 0;
     if (d.syncStatus === SYNC.SYNCED) { fotosEnviadas++; fotosEnviadasBytes += d.blob.size || 0; }
   }
+  for (const r of await getAll(STORES.RAP)) { // fotos de asistencias rápidas
+    if (!r.blob) continue;
+    fotos++; fotosBytes += r.blob.size || 0;
+    if (r.fotoSync === SYNC.SYNCED && r.estado !== 'PENDIENTE') { fotosEnviadas++; fotosEnviadasBytes += r.blob.size || 0; }
+  }
   const db = await openDB();
   const contar = (s) => new Promise(res => { const q = db.transaction(s).objectStore(s).count(); q.onsuccess = () => res(q.result); q.onerror = () => res(0); });
   const [asistencias, personas, contratistas] = await Promise.all([contar(STORES.ASIS), contar(STORES.TRAB), contar(STORES.CONT)]);
@@ -109,6 +114,13 @@ export async function liberarFotosEnviadas() {
     await put(STORES.DOCS, { ...d, blob: null, archivoEnDispositivo: false });
     liberadas++;
   }
+  // Asistencias rápidas: solo las ya resueltas y con la foto en Azure (una sin identificar conserva su foto)
+  for (const r of await getAllByIndex(STORES.RAP, 'fotoSync', SYNC.SYNCED)) {
+    if (!r.blob || r.estado === 'PENDIENTE') continue;
+    bytes += r.blob.size || 0;
+    await put(STORES.RAP, { ...r, blob: null });
+    liberadas++;
+  }
   return { liberadas, bytes };
 }
 
@@ -122,6 +134,8 @@ export async function colaPendiente() {
     ...(await de(STORES.TRAB, 'Persona', p => `${p.nombre} (${p.rut})`)),
     ...(await de(STORES.CONT, 'Contratista', c => c.nombre)),
     ...(await de(STORES.DOCS, 'Foto', d => `${d.tipo} de ${d.trabajadorId}`)),
+    ...(await de(STORES.RAP, 'Asistencia rápida', r => `${r.estado === 'IDENTIFICADA' ? `${r.nombre} (identificada)` : 'Sin identificar'} · ${r.contratista} · ${r.fecha} ${String(r.hora || '').slice(0, 5)}`)),
+    ...(await getAllByIndex(STORES.RAP, 'fotoSync', SYNC.PENDING)).map(r => ({ tipo: 'Foto rápida', id: r.id + '-f', nombre: `${r.contratista} · ${r.fecha} ${String(r.hora || '').slice(0, 5)}`, estado: SYNC.PENDING, error: '', fecha: r.timestamp })),
   ].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 }
 

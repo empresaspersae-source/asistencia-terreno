@@ -7,6 +7,7 @@ import {
 import { barrasH, columnas, variacion } from './panel-graficos.js';
 import { faltantes } from './documentos.js';
 import { alertasTelefono } from './panel-salud.js';
+import { pendientesRapidas } from './panel-rapidas.js';
 
 const presentesDe = (lista) => new Set(lista.map(a => a.rutK));
 
@@ -58,6 +59,9 @@ export async function renderInicio() {
   const ausentes = esperados.size - llegaron;
   const nuevos = e.personas.filter(p => p.creadoEn && fechaLocal(new Date(p.creadoEn)) === dia && (!cont || p.contratistaId === cont));
   const sinSenal = hoy.filter(a => a.creadoSinConexion).length;
+  // Asistencia rápida: presentes con foto y contratista, aún sin RUT (cuentan aparte)
+  const rapidasPend = cont ? [] : await pendientesRapidas();
+  const rapidasDia = (cont ? [] : rapidasPend).filter(x => x.fecha === dia).length;
 
   // Comparaciones
   const nAyer = presentesDe(delDia(sumarDias(dia, -1))).size;
@@ -68,7 +72,8 @@ export async function renderInicio() {
   const esHoy = dia === fechaLocal();
   $('iTitulo').textContent = esHoy ? 'Hoy' : `${diaSemana(dia)} ${formatearFecha(dia)}`;
   $('iKpis').innerHTML = [
-    tile('Presentes', num(presentes.size), `${esHoy ? 'hoy' : formatearFecha(dia)}${cont ? ` · ${escapeHtml(nombreContratista(cont))}` : ''}`, 'principal'),
+    tile('Presentes', num(presentes.size), `${esHoy ? 'hoy' : formatearFecha(dia)}${cont ? ` · ${escapeHtml(nombreContratista(cont))}` : ''}${rapidasDia ? ` · más ${num(rapidasDia)} sin identificar` : ''}`, 'principal'),
+    ...(rapidasDia ? [tile('Sin identificar', num(rapidasDia), 'asistencia rápida: falta RUT y nombre', 'atencion')] : []),
     tile('Esperados', num(esperados.size), 'vinieron en los 7 días anteriores'),
     tile('Ausentes', num(ausentes), ausentes ? 'esperados que no han marcado' : 'ninguno', ausentes ? 'atencion' : ''),
     tile('% asistencia', esperados.size ? `${pct(llegaron, esperados.size)}%` : '—', `${num(llegaron)} de ${num(esperados.size)} esperados`),
@@ -119,7 +124,7 @@ export async function renderInicio() {
   }), { vacio: 'Sin asistencia en estos días.' });
 
   await cargarTelefonos();
-  renderAlertas(dia, hoy);
+  renderAlertas(dia, hoy, rapidasPend);
 }
 
 /** Estado de los teléfonos para las alertas (solo con sesión; se refresca cada 2 minutos). */
@@ -133,8 +138,9 @@ function tile(titulo, valor, detalle, clase = '') {
   return `<div class="kpi ${clase}"><span class="kpi-t">${titulo}</span><strong class="kpi-v">${valor}</strong><span class="kpi-d">${detalle}</span></div>`;
 }
 
-function renderAlertas(dia, hoy) {
+function renderAlertas(dia, hoy, rapidas = []) {
   const alertas = [];
+  if (rapidas.length) alertas.push(['serious', '📷', `${num(rapidas.length)} ${rapidas.length === 1 ? 'persona marcada' : 'personas marcadas'} con asistencia rápida sin identificar (falta RUT y nombre)`, 'asistencia', 'rapidas']);
   const faltan = e.personas.filter(p => p.estado === 'ACTIVO' && p.origen === 'TERRENO' && faltantes(new Set(docsDePersona(p).map(d => d.tipo))).length);
   if (faltan.length) alertas.push(['serious', '📷', `${num(faltan.length)} ${faltan.length === 1 ? 'persona ingresada' : 'personas ingresadas'} en terreno sin fotos obligatorias del carnet`, 'personas', 'faltan']);
 

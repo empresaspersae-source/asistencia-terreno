@@ -91,6 +91,7 @@
         <button id="aCsv" class="btn-sec" type="button">CSV</button>
       </div>
       <p id="aDobles" class="f-aviso" hidden>Mostrando solo personas marcadas en dos empresas el mismo día. <button id="aQuitarDobles" type="button" class="link">Quitar filtro</button></p>
+      <div id="aRapidas" class="f-aviso info p-rapidas-aviso" hidden></div>
       <p id="aResumen" class="p-resumen" aria-live="polite"></p>
       <div class="p-tabs" role="tablist" aria-label="Vista">
         <button role="tab" type="button" data-avista="lista" aria-selected="true">Lista detallada</button>
@@ -229,6 +230,11 @@
 
   <dialog id="dlgPersona" class="p-dlg p-dlg-ficha" aria-label="Ficha de la persona"><div id="fichaPersona"></div></dialog>
   <dialog id="dlgContratista" class="p-dlg p-dlg-ficha" aria-label="Ficha del contratista"><div id="fichaContratista"></div></dialog>
+  <dialog id="dlgRapidas" class="p-dlg p-dlg-ancho" aria-labelledby="rTitulo">
+    <div class="p-dlg-cab"><h2 id="rTitulo">Sin identificar</h2><button class="btn-sec" type="button" data-cerrar>Cerrar</button></div>
+    <p class="p-nota">Personas marcadas con <strong>asistencia rápida</strong> (foto y contratista). Ya cuentan como presentes. Al identificarlas se crea su asistencia normal con la hora de la foto.</p>
+    <div id="rCuerpo"></div>
+  </dialog>
   <dialog id="dlgDetalle" class="p-dlg"><div id="detalle"></div><button class="btn-sec" type="button" data-cerrar>Cerrar</button></dialog>
   <dialog id="dlgDocs" class="p-dlg p-dlg-ancho"><div id="docs"></div></dialog>
   <div id="reporte" class="reporte" aria-hidden="true"></div>

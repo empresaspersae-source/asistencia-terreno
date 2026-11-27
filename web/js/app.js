@@ -1,5 +1,6 @@
 // app.js — Interfaz: conecta la UI con los módulos de datos, asistencia, búsqueda y sincronización.
 import { openDB, getMeta, setMeta, solicitarAlmacenamientoPersistente, resumenDocumentos } from './db.js';
+import { crearRapida, pendientesDeIdentificar, identificarRapida, descargarRapidas } from './rapidas.js';
 import { TIPOS_DOCUMENTO, procesarFoto, crearRegistroDocumento, guardarDocumento, documentosDe, eliminarDocumentoPendiente, faltantes, rutDesdeFoto, nombreTipo } from './documentos.js';
 import { pasarAsistencia, asistenciasDelDia, presenteEnOtrasEmpresas, obtenerHistorial, filtrarHistorial, generarCSV, SYNC } from './attendance.js';
 import { listarEmpresas, obtenerEmpresaActiva, fijarEmpresaActiva, empresasDe, habilitadoEn, colorTexto, EMPRESA_POR_DEFECTO } from './empresas.js';
@@ -48,6 +49,9 @@ const estado = {
   captura: null,            // { modo: 'nuevo'|'existente', tipo }
   docsTrabajadorId: null,
   usarGaleria: false,
+  rapidasPend: [],         // asistencias rápidas de la empresa activa aún sin identificar
+  fotoRapida: null,         // foto tomada en el formulario de asistencia rápida (aún sin guardar)
+  rapidaActual: null,       // la que se está completando
 };
 
 const $ = (id) => document.getElementById(id);
@@ -70,6 +74,7 @@ async function init() {
     await cargarMaestros();
     restaurarPreferencias();
     await cargarAsistenciasHoy();
+    await cargarRapidas();
     estado.resumenDocs = await resumenDocumentos();
     const ses = await obtenerSesion();
     estado.usuarioActual = ses.usuario;
@@ -194,6 +199,7 @@ async function elegirEmpresa(id) {
   aplicarColorEmpresa();
   await cargarMaestros();
   await cargarAsistenciasHoy();
+  await cargarRapidas();
   limpiarBusqueda(false);
   renderTodo();
   confirmar(e.nombre.toUpperCase(), 'Empresa activa', e.color);
@@ -374,6 +380,7 @@ async function enviarAhora({ avisar = false } = {}) {
   finally { enviando = false; }
   if (estado.empresaActiva) { // al arrancar puede no haber empresa elegida todavía
     await cargarAsistenciasHoy(); // para que cada fila pase de "Pendiente" a enviada
+    await cargarRapidas();
     renderLista();
     if (estado.vista === 'historial') renderHistorial();
   }
@@ -422,6 +429,8 @@ async function refrescarMarcasRemotas() {
   refrescando = true;
   try {
     const r = await descargarMarcasDelDia(estado.empresaActiva.id, estado.fechaHoy);
+    const rr = await descargarRapidas(estado.empresaActiva.id).catch(() => ({ cambios: 0 }));
+    if (rr.cambios) await cargarRapidas();
     if (r.nuevas || r.anuladas) {
       await cargarAsistenciasHoy();
       renderChips(); renderResumen(); renderLista();
@@ -509,7 +518,8 @@ async function actualizarPendientes() {
   const asisPend = p.asistencias - (p.asistenciasConError || 0);
   if (asisPend) partes.push(`${asisPend} ${asisPend === 1 ? 'asistencia' : 'asistencias'}`);
   if (p.contratistas) partes.push(`${p.contratistas} ${p.contratistas === 1 ? 'contratista' : 'contratistas'}`);
-  if (p.documentos) partes.push(`${p.documentos} ${p.documentos === 1 ? 'foto de documento' : 'fotos de documentos'}`);
+  if (p.documentos) partes.push(`${p.documentos} ${p.documentos === 1 ? 'foto' : 'fotos'}`);
+  if (p.rapidas) partes.push(`${p.rapidas} ${p.rapidas === 1 ? 'asistencia rápida' : 'asistencias rápidas'}`);
   if (p.trabajadores) partes.push(`${p.trabajadores} ${p.trabajadores === 1 ? 'trabajador nuevo o modificado' : 'trabajadores nuevos o modificados'}`);
   const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes[0];
   const rech = p.asistenciasConError || 0;
@@ -530,6 +540,7 @@ function renderTodo() {
   $('fechaHoyTexto').textContent = fechaLarga();
   $('usuarioNombre').textContent = estado.usuarioActual ? estado.usuarioActual.nombre : 'Sin sesión';
   $('btnNuevo').hidden = !puedeAgregarTrabajadores(estado.usuarioActual);
+  renderAvisoRapidas();
   $('btnNuevoMaestro').hidden = !puedeAgregarTrabajadores(estado.usuarioActual);
   $('btnNuevoContratista').hidden = !puedeGestionarContratistas(estado.usuarioActual);
   $('nAgregarContratista').hidden = !puedeGestionarContratistas(estado.usuarioActual);
@@ -620,9 +631,9 @@ function renderLista() {
       : `<button class="btn-marcar" type="button" data-pasar="${escapeHtml(t.id)}" ${procesando ? 'disabled' : ''}
            aria-label="Marcar presente a ${escapeHtml(t.nombre)}">${procesando ? '…' : 'Marcar'}</button>`;
     return `<li class="fila ${a ? 'es-presente' : ''} ${bloqueado ? 'es-bloqueado' : ''}">
-      <div class="f-info">
+      <div class="f-info" data-persona="${escapeHtml(t.id)}" role="button" tabindex="0" aria-label="${escapeHtml(t.nombre)}: ver o cambiar contratista">
         <div class="f-nombre">${resaltar(t.nombre, texto)}${t.origen === 'TERRENO' ? ' <span class="badge-nuevo">Nuevo</span>' : ''}</div>
-        <div class="f-meta"><span class="f-rut">${resaltarRut(t.rut, texto)}</span><span class="f-cont">${escapeHtml(cont ? cont.nombre : 'Sin contratista')}</span></div>
+        <div class="f-meta"><span class="f-rut">${resaltarRut(t.rut, texto)}</span><span class="f-cont">${escapeHtml(cont ? cont.nombre : 'Sin contratista')}<span class="f-cambiar" aria-hidden="true">Cambiar</span></span></div>
         ${bloqueado ? `<div class="f-motivo">No se puede marcar: ${escapeHtml(t.motivoEstado || 'bloqueado por administración')}</div>` : ''}
         ${docsFaltan(t) ? `<button type="button" class="badge-docs" data-docs="${escapeHtml(t.id)}">📷 Faltan documentos</button>` : ''}
         ${a ? `<div class="f-por">Pasado por ${escapeHtml(a.registradoPorNombre)}${a.syncStatus !== SYNC.SYNCED ? ' <span class="sync-chip pend">⏳ Pendiente de sincronizar</span>' : ''}</div>` : ''}
@@ -732,7 +743,7 @@ async function renderHistorial(recargar = true) {
       <span class="hist-cuerpo">
         <span class="hist-nombre">${escapeHtml(r.nombre)} <span class="badge-empresa" style="--c:${escapeHtml(colorEmpresa(r.empresaId))}">${escapeHtml(nombreEmpresa(r.empresaId))}</span></span>
         <span class="hist-meta">${escapeHtml(r.rut)} · ${escapeHtml(r.contratista)}</span>
-        <span class="hist-meta">Registrado por ${escapeHtml(r.registradoPorNombre)}${r.metodo === 'CARNET' ? ' · con carnet' : ''}</span>
+        <span class="hist-meta">Registrado por ${escapeHtml(r.registradoPorNombre)}${r.metodo === 'CARNET' ? ' · con carnet' : r.metodo === 'RAPIDA' ? ' · asistencia rápida' : ''}</span>
         ${r.syncAlerta ? `<span class="hist-alerta">⚠ ${escapeHtml(r.syncAlerta)}</span>` : ''}
         ${r.anulada ? `<span class="hist-alerta">Anulada${r.anuladaMotivo ? `: ${escapeHtml(r.anuladaMotivo)}` : ''}${r.anuladaPorNombre ? ` (${escapeHtml(r.anuladaPorNombre)})` : ''}</span>` : ''}
         ${r.origenRemoto ? '<span class="hist-meta">Marcada en otro teléfono</span>' : ''}
@@ -756,7 +767,7 @@ function mostrarDetalle(id) {
     <dl class="det">
       <div class="det-grupo">${fila('Trabajador', r.nombre)}${fila('RUT', r.rut)}${fila('ID trabajador', r.trabajadorId)}</div>
       <div class="det-grupo">${fila('Contratista en ese momento', r.contratista)}${fila('ID contratista', r.contratistaId)}</div>
-      <div class="det-grupo">${fila('Empresa', nombreEmpresa(r.empresaId))}${fila('Método de registro', ({ MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco' })[r.metodo] || 'Manual')}</div>
+      <div class="det-grupo">${fila('Empresa', nombreEmpresa(r.empresaId))}${fila('Método de registro', ({ MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco', RAPIDA: 'Asistencia rápida (foto)', IMPORTADO: 'Sistema anterior' })[r.metodo] || 'Manual')}</div>
       <div class="det-grupo">${fila('Asistencia', r.estado === 'PRESENTE' ? 'Presente' : r.estado)}${fila('Fecha', formatearFecha(r.fecha))}${fila('Hora', r.hora)}${fila('Timestamp', r.timestamp, 'mono')}</div>
       <div class="det-grupo">${fila('Registrado por', r.registradoPorNombre)}${fila('ID usuario', r.registradoPorId)}${fila('Dispositivo', r.dispositivoId)}${fila('Creado sin conexión', r.creadoSinConexion ? 'Sí' : 'No')}</div>
       <div class="det-grupo">${fila('ID asistencia', r.id, 'mono')}${fila('Estado de sincronización', etiquetaSync(r.syncStatus))}${r.syncError ? fila('Error', r.syncError) : ''}${r.syncAlerta ? fila('Aviso del servidor', r.syncAlerta) : ''}</div>
@@ -1182,6 +1193,7 @@ async function onFotoElegida(e) {
   const cap = estado.captura;
   e.target.value = '';
   if (!archivo || !cap) return;
+  if (cap.modo === 'rapida') return onFotoRapida(archivo);
   estado.procesandoFoto = cap.tipo;
   redibujarGrilla(cap.modo);
   try {
@@ -1393,6 +1405,8 @@ function configurarEventos() {
   });
 
   $('btnNuevo').addEventListener('click', () => abrirNuevo(''));
+  configurarRapidas();
+  configurarFichaPersona();
   $('btnNuevoMaestro').addEventListener('click', () => abrirNuevo(''));
   $('listaTrabajadores').addEventListener('click', e => {
     if (e.target.closest('[data-nuevo-desde-busqueda]')) abrirNuevo($('buscarTrabajador').value);
@@ -1455,6 +1469,325 @@ function configurarEventos() {
     renderTodo();
     actualizarPendientes();
   });
+}
+
+/* ---------- Asistencia rápida: foto + contratista ahora, RUT y nombre después ---------- */
+const PREF_CONT_RAPIDA = 'asistencia.rapida.contratista';
+async function cargarRapidas() {
+  if (!estado.empresaActiva) return;
+  estado.rapidasPend = await pendientesDeIdentificar(estado.empresaActiva.id).catch(() => []);
+  renderAvisoRapidas();
+}
+
+function renderAvisoRapidas() {
+  const l = estado.rapidasPend || [];
+  const b = $('avisoRapidas');
+  b.hidden = !l.length;
+  if (!l.length) { if ($('dlgRapidas').open && !estado.rapidaActual) $('dlgRapidas').close(); return; }
+  const hoy = l.filter(r => r.fecha === estado.fechaHoy).length;
+  $('rapidasTexto').textContent = `${l.length} ${l.length === 1 ? 'persona sin identificar' : 'personas sin identificar'}` +
+    (hoy === l.length ? ' hoy' : ` (${hoy} de hoy)`) + (l.length === 1 ? '. Ya cuenta como presente; falta su RUT y nombre.' : '. Ya cuentan como presentes; falta su RUT y nombre.');
+}
+
+function abrirRapida() {
+  if (!estado.usuarioActual) { mostrarPantallaSesion('sin-sesion'); return; }
+  $('formRapida').reset();
+  $('rapidaError').hidden = true;
+  const activos = estado.contratistasEmpresa.filter(c => c.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const previo = estado.filtro.contratistaId || pref(PREF_CONT_RAPIDA) || '';
+  $('rContratista').innerHTML = '<option value="">Elegir contratista…</option>' + activos.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
+  $('rContratista').value = activos.some(c => c.id === previo) ? previo : '';
+  estado.fotoRapida = null;
+  renderFotoRapida();
+  renderConteoRapida();
+  document.querySelectorAll('[data-galeria]').forEach(o => { o.checked = estado.usarGaleria; });
+  $('dlgRapida').showModal();
+  capturar('rapida', 'RAPIDA'); // se abre la cámara de inmediato (mismo toque del botón)
+}
+
+function renderConteoRapida() {
+  const hoy = (estado.rapidasPend || []).filter(r => r.fecha === estado.fechaHoy).length;
+  $('rConteo').textContent = hoy ? `Hoy van ${hoy} sin identificar en ${estado.empresaActiva.nombre}.` : '';
+}
+
+let urlFotoRapida = null;
+function renderFotoRapida(procesando = false) {
+  if (urlFotoRapida) { URL.revokeObjectURL(urlFotoRapida); urlFotoRapida = null; }
+  const f = estado.fotoRapida;
+  if (procesando) { $('rFoto').innerHTML = '<div class="btn-foto-grande" aria-live="polite"><span aria-hidden="true">⏳</span>Procesando foto…</div>'; return; }
+  if (!f) { $('rFoto').innerHTML = '<button type="button" class="btn-foto-grande" data-rapida-foto><span aria-hidden="true">📷</span>Sacar foto</button>'; return; }
+  urlFotoRapida = URL.createObjectURL(f.miniatura || f.blob);
+  $('rFoto').innerHTML = `<div class="rf-vista"><img src="${urlFotoRapida}" alt="Foto tomada"></div>
+    <button type="button" class="btn-sec rf-cambiar" data-rapida-foto>Cambiar foto</button>`;
+}
+
+async function onFotoRapida(archivo) {
+  renderFotoRapida(true);
+  try { estado.fotoRapida = await procesarFoto(archivo); navigator.vibrate?.(30); }
+  catch (err) { toast(`No se pudo usar la foto: ${err.message}`, 'error'); }
+  renderFotoRapida();
+  if (estado.fotoRapida && !$('rContratista').value) $('rContratista').focus();
+}
+
+async function guardarRapida(otra) {
+  const err = (m) => { $('rapidaError').textContent = m; $('rapidaError').hidden = false; };
+  $('rapidaError').hidden = true;
+  const cont = estado.contratistas.get($('rContratista').value);
+  if (!cont) { err('Elige el contratista.'); $('rContratista').focus(); return; }
+  const nota = $('rNota').value.trim();
+  if (!estado.fotoRapida && !nota) { err('Saca una foto (o escribe una seña) para poder reconocer a la persona después.'); return; }
+  const botones = [$('rGuardarOtra'), $('rGuardar')];
+  botones.forEach(b => { b.disabled = true; });
+  try {
+    const nueva = await crearRapida({ foto: estado.fotoRapida, contratista: cont, nota, usuario: estado.usuarioActual, dispositivoId: estado.dispositivoId, empresa: estado.empresaActiva });
+    pref(PREF_CONT_RAPIDA, cont.id);
+    navigator.vibrate?.(60);
+    await cargarRapidas();
+    confirmar(`Sin identificar · ${cont.nombre}`, `Presente ${nueva.hora.slice(0, 5)} · completa el RUT después`);
+    actualizarPendientes();
+    programarEnvio();
+    if (otra) {
+      estado.fotoRapida = null;
+      $('rNota').value = '';
+      renderFotoRapida();
+      renderConteoRapida();
+      capturar('rapida', 'RAPIDA');
+    } else $('dlgRapida').close();
+  } catch (e) { err(`No se guardó: ${e.message}`); }
+  finally { botones.forEach(b => { b.disabled = false; }); }
+}
+
+/* Lista de las que faltan por identificar y formulario para completarlas */
+const urlsRapidas = [];
+function liberarUrlsRapidas() { urlsRapidas.splice(0).forEach(u => URL.revokeObjectURL(u)); }
+function urlRapida(blob) { const u = URL.createObjectURL(blob); urlsRapidas.push(u); return u; }
+
+function abrirListaRapidas() {
+  estado.rapidaActual = null;
+  renderListaRapidas();
+  if (!$('dlgRapidas').open) $('dlgRapidas').showModal();
+}
+
+function renderListaRapidas() {
+  liberarUrlsRapidas();
+  const l = estado.rapidasPend || [];
+  $('tRapidas').textContent = `Sin identificar (${l.length})`;
+  if (!l.length) { $('rapidasCuerpo').innerHTML = '<p class="nota">No queda nadie por identificar. ✓</p>'; return; }
+  let dia = '';
+  const items = [];
+  for (const r of l) {
+    if (r.fecha !== dia) { dia = r.fecha; items.push(`<li><h3 class="rl-dia">${r.fecha === estado.fechaHoy ? 'Hoy' : escapeHtml(fechaLarga(new Date(`${r.fecha}T12:00:00`)))}</h3></li>`); }
+    const img = r.miniatura || r.blob ? `<img src="${urlRapida(r.miniatura || r.blob)}" alt="">` : `<span class="rl-sinfoto" aria-hidden="true">${r.fotoSync === 'EN_SERVIDOR' ? '☁️' : '👤'}</span>`;
+    items.push(`<li><button type="button" class="rl-item" data-completar="${escapeHtml(r.id)}">${img}
+      <span><span class="rl-t">${escapeHtml(String(r.hora).slice(0, 5))} · ${escapeHtml(r.contratista)}</span><br>
+      <span class="rl-m">${r.nota ? `${escapeHtml(r.nota)} · ` : ''}por ${escapeHtml(r.registradoPorNombre)}${r.origenRemoto ? ' (otro teléfono)' : ''}</span><br>
+      <span class="rl-accion">Completar RUT y nombre ›</span></span></button></li>`);
+  }
+  $('rapidasCuerpo').innerHTML = `<p class="nota">Ya cuentan como presentes con su contratista. Al completar el RUT queda como asistencia normal con la hora de la foto.
+    Si una sobra (foto repetida, se fue), pide en la oficina que la descarten desde el panel.</p><ul class="rl-lista">${items.join('')}</ul>`;
+}
+
+function completarRapida(id) {
+  const r = (estado.rapidasPend || []).find(x => x.id === id);
+  if (!r) return;
+  estado.rapidaActual = r;
+  liberarUrlsRapidas();
+  const activos = estado.contratistasEmpresa.filter(c => c.activo !== false || c.id === r.contratistaId).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  if (!activos.some(c => c.id === r.contratistaId)) activos.unshift({ id: r.contratistaId, nombre: r.contratista });
+  const foto = r.blob || r.miniatura;
+  $('tRapidas').textContent = 'Completar persona';
+  $('rapidasCuerpo').innerHTML = `
+    <form id="formIdentificar" novalidate>
+      <div class="ri-foto">${foto ? `<img src="${urlRapida(foto)}" alt="Foto de la asistencia rápida">`
+        : `<div class="ri-sinfoto">${r.fotoSync === 'EN_SERVIDOR' ? 'La foto se sacó en otro teléfono: se ve en el panel (con tu cuenta @monfrut.cl).' : 'Sin foto.'}</div>`}</div>
+      <p class="conf-datos ri-datos"><strong>${escapeHtml(r.fecha === estado.fechaHoy ? 'Hoy' : formatearFecha(r.fecha))} ${escapeHtml(String(r.hora).slice(0, 5))}</strong> · ${escapeHtml(r.contratista)}${r.nota ? ` · ${escapeHtml(r.nota)}` : ''}<br>Registrada por ${escapeHtml(r.registradoPorNombre)}</p>
+      <label class="campo" for="iRut">RUT</label>
+      <input id="iRut" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="12.345.678-5" required>
+      <p id="iRutEstado" class="campo-estado" aria-live="polite"></p>
+      <div id="iPersona" class="ri-persona" hidden></div>
+      <div id="iNueva" class="ri-oculto">
+        <label class="campo" for="iNombres">Nombres</label>
+        <input id="iNombres" type="text" autocomplete="off" autocapitalize="words" placeholder="Juan Andrés">
+        <label class="campo" for="iApellidos">Apellidos</label>
+        <input id="iApellidos" type="text" autocomplete="off" autocapitalize="words" placeholder="Pérez González">
+      </div>
+      <label class="campo" for="iContratista">Contratista de esta asistencia</label>
+      <select id="iContratista">${activos.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === r.contratistaId ? 'selected' : ''}>${escapeHtml(c.nombre)}</option>`).join('')}</select>
+      <label class="ri-check" id="iCambiarContFila" hidden><input id="iCambiarCont" type="checkbox" checked> <span id="iCambiarContTxt"></span></label>
+      ${r.blob ? `<label class="campo" for="iGuardarFoto">Guardar la foto en sus documentos</label>
+      <select id="iGuardarFoto"><option value="">No (no es un documento)</option><option value="CARNET_FRENTE">Sí: carnet (frente)</option>
+        <option value="CARNET_REVERSO">Sí: carnet (reverso)</option><option value="OTRO">Sí: otro documento</option></select>` : ''}
+      <p id="iError" class="nuevo-error" role="alert" hidden></p>
+      <button id="iGuardar" class="btn-grande" type="submit">Identificar</button>
+      <button type="button" class="btn-sec" data-volver-rapidas>Volver a la lista</button>
+    </form>`;
+  setTimeout(() => $('iRut').focus(), 50);
+  // Si la foto es el reverso del carnet, el RUT se lee solo
+  if (r.blob) rutDesdeFoto(r.blob).then(rut => {
+    if (!rut || estado.rapidaActual?.id !== r.id || $('iRut').value) return;
+    const v = validarRut(rut);
+    if (v.ok) { $('iRut').value = v.formateado; revisarRutRapida(); toast('RUT leído desde la foto. Revisa que coincida.'); }
+  });
+}
+
+/** Revisa el RUT escrito: persona ya registrada (muestra su nombre) o nueva (pide nombres). */
+function revisarRutRapida() {
+  const val = $('iRut').value, est = $('iRutEstado'), caja = $('iPersona');
+  caja.hidden = true; caja.className = 'ri-persona';
+  $('iNueva').className = 'ri-oculto';
+  $('iCambiarContFila').hidden = true;
+  $('iGuardar').textContent = 'Identificar';
+  if (compactar(val).length < 7) { est.textContent = ''; est.className = 'campo-estado'; return null; }
+  const v = validarRut(val);
+  if (!v.ok) { est.textContent = /-\s*$/.test(val) ? 'Escribe el dígito verificador.' : v.error; est.className = 'campo-estado error'; return null; }
+  const t = estado.todosTrabajadores.find(x => compactar(x.rut) === v.compacto);
+  const r = estado.rapidaActual;
+  if (!t) {
+    est.textContent = `✓ RUT válido: ${v.formateado} · persona nueva`; est.className = 'campo-estado ok';
+    $('iNueva').className = '';
+    $('iGuardar').textContent = 'Crear persona y dejarla presente';
+    return { v, t: null };
+  }
+  est.textContent = ''; est.className = 'campo-estado';
+  const cont = estado.contratistas.get(t.contratistaId);
+  const ya = estado.asistenciasHoy.get(t.id);
+  caja.hidden = false;
+  if (t.estado === 'BLOQUEADO' || t.estado === 'FUSIONADA') {
+    caja.className = 'ri-persona error';
+    caja.innerHTML = `<strong>${escapeHtml(t.nombre)}</strong><br>${t.estado === 'BLOQUEADO' ? `Está bloqueada: ${escapeHtml(t.motivoEstado || 'por administración')}. Habla con el administrador.` : 'Esta ficha fue fusionada con otra: usa el RUT correcto.'}`;
+    $('iGuardar').textContent = 'No se puede identificar';
+    return { v, t, bloqueada: true };
+  }
+  caja.innerHTML = `<strong>✓ ${escapeHtml(t.nombre)}</strong> (ya registrada)<br>${escapeHtml(cont ? cont.nombre : 'Sin contratista')}` +
+    (!habilitadoEn(t, r.empresaId) ? `<br>Se habilitará también en ${escapeHtml(nombreEmpresa(r.empresaId))}.` : '') +
+    (ya && r.fecha === estado.fechaHoy ? `<br><strong>Ya está presente hoy (${escapeHtml(ya.hora.slice(0, 5))}):</strong> no se duplicará la asistencia.` : '');
+  $('iGuardar').textContent = `Identificar como ${t.nombre.split(' ')[0]}`;
+  actualizarCambioContratista(t);
+  return { v, t };
+}
+
+function actualizarCambioContratista(t) {
+  const fila = $('iCambiarContFila');
+  const elegido = $('iContratista').value;
+  if (!t || !elegido || t.contratistaId === elegido) { fila.hidden = true; return; }
+  fila.hidden = false;
+  $('iCambiarContTxt').textContent = `Cambiar también su contratista de ahora en adelante a ${estado.contratistas.get(elegido)?.nombre || 'este'} (hoy tiene ${estado.contratistas.get(t.contratistaId)?.nombre || 'ninguno'})`;
+}
+
+async function onIdentificar(ev) {
+  ev.preventDefault();
+  const r = estado.rapidaActual; if (!r) return;
+  const err = (m, campo) => { $('iError').textContent = m; $('iError').hidden = false; if (campo) $(campo).focus(); };
+  $('iError').hidden = true;
+  const rev = revisarRutRapida();
+  if (!rev) return err('Escribe un RUT válido.', 'iRut');
+  if (rev.bloqueada) return err('Esta persona no se puede marcar.');
+  const cont = estado.contratistas.get($('iContratista').value) || { id: r.contratistaId, nombre: r.contratista };
+  const btn = $('iGuardar'); btn.disabled = true;
+  try {
+    let t = rev.t;
+    if (!t) {
+      const c = await crearTrabajador({ rut: rev.v.formateado, nombres: $('iNombres').value, apellidos: $('iApellidos').value, contratistaId: cont.id, empresas: [r.empresaId] }, estado.usuarioActual);
+      if (!c.ok) return err(c.error, { nombres: 'iNombres', apellidos: 'iApellidos', rut: 'iRut' }[c.campo]);
+      t = c.trabajador;
+    } else {
+      if (!habilitadoEn(t, r.empresaId)) t = await habilitarEnEmpresa(t.id, r.empresaId);
+      const cambios = {};
+      if (t.activo === false) cambios.activo = true; // llegó a trabajar: se reactiva
+      if (!$('iCambiarContFila').hidden && $('iCambiarCont').checked) cambios.contratistaId = cont.id;
+      if (Object.keys(cambios).length) t = await actualizarTrabajador(t.id, cambios);
+    }
+    const res = await identificarRapida(r, { trabajador: t, contratista: cont }, estado.usuarioActual);
+    const tipoFoto = $('iGuardarFoto')?.value;
+    if (tipoFoto && r.blob) {
+      await guardarDocumento(crearRegistroDocumento({ foto: { blob: r.blob, miniatura: r.miniatura, tipoMime: 'image/jpeg', ancho: r.ancho, alto: r.alto, bytes: r.fotoBytes || r.blob.size, sha256: r.sha256 },
+        tipo: tipoFoto, trabajadorId: t.id, usuario: estado.usuarioActual, dispositivoId: estado.dispositivoId }));
+      estado.resumenDocs = await resumenDocumentos();
+    }
+    await cargarMaestros();
+    await cargarAsistenciasHoy();
+    await cargarRapidas();
+    renderTodo();
+    canal?.postMessage({ tipo: 'maestro' });
+    actualizarPendientes();
+    programarEnvio();
+    navigator.vibrate?.(60);
+    if (res.resultado === 'YA_TENIA_MARCA') toast(`${t.nombre} ya estaba presente ese día: quedó identificada sin duplicar la asistencia.`, 'aviso');
+    else confirmar(t.nombre, `Presente ${String(r.hora).slice(0, 5)}${r.fecha !== estado.fechaHoy ? ` del ${formatearFecha(r.fecha)}` : ''} · asistencia rápida`);
+    if (estado.rapidasPend.length) abrirListaRapidas(); else { estado.rapidaActual = null; $('dlgRapidas').close(); }
+  } catch (e) { err(`No se pudo identificar: ${e.message}`); }
+  finally { btn.disabled = false; }
+}
+
+function configurarRapidas() {
+  $('btnRapida').addEventListener('click', abrirRapida);
+  $('avisoRapidas').addEventListener('click', abrirListaRapidas);
+  $('formRapida').addEventListener('submit', (e) => { e.preventDefault(); guardarRapida(true); });
+  $('rGuardar').addEventListener('click', () => guardarRapida(false));
+  $('rCancelar').addEventListener('click', () => $('dlgRapida').close());
+  $('rFoto').addEventListener('click', (e) => { if (e.target.closest('[data-rapida-foto]')) capturar('rapida', 'RAPIDA'); });
+  $('dlgRapida').addEventListener('close', () => { estado.fotoRapida = null; renderFotoRapida(); });
+  const cuerpo = $('rapidasCuerpo');
+  cuerpo.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-completar]'); if (c) return completarRapida(c.dataset.completar);
+    if (e.target.closest('[data-volver-rapidas]')) abrirListaRapidas();
+  });
+  cuerpo.addEventListener('submit', (e) => { if (e.target.id === 'formIdentificar') onIdentificar(e); });
+  cuerpo.addEventListener('input', (e) => { if (e.target.id === 'iRut') revisarRutRapida(); });
+  cuerpo.addEventListener('change', (e) => {
+    if (e.target.id === 'iContratista') actualizarCambioContratista(revisarRutRapida()?.t || null);
+  });
+  cuerpo.addEventListener('focusout', (e) => { if (e.target.id === 'iRut') { const v = validarRut(e.target.value); if (v.ok) e.target.value = v.formateado; } });
+  $('dlgRapidas').addEventListener('click', (e) => { if (e.target.closest('[data-cerrar-rapidas]')) $('dlgRapidas').close(); });
+  $('dlgRapidas').addEventListener('close', () => { estado.rapidaActual = null; liberarUrlsRapidas(); });
+}
+
+/* ---------- Ficha rápida de la persona: tocar el nombre en la lista para cambiar su contratista ---------- */
+function abrirFichaPersona(id) {
+  const t = estado.trabajadores.find(x => x.id === id);
+  if (!t) return;
+  estado.personaFicha = id;
+  const cont = estado.contratistas.get(t.contratistaId);
+  $('perTitulo').textContent = t.nombre;
+  $('perDatos').textContent = `${t.rut} · ${nombreEmpresa(estado.empresaActiva.id)}`;
+  const opciones = estado.contratistasEmpresa.filter(c => c.activo !== false || c.id === t.contratistaId).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  $('perContratista').innerHTML = (t.contratistaId ? '' : '<option value="">Sin contratista</option>') +
+    opciones.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === t.contratistaId ? 'selected' : ''}>${escapeHtml(c.nombre)}${c.activo === false ? ' (inactivo)' : ''}</option>`).join('');
+  const a = estado.asistenciasHoy.get(t.id);
+  $('perNota').textContent = a
+    ? `Ya está presente hoy (${a.hora.slice(0, 5)}) con ${a.contratista}. El cambio rige desde ahora: esa marca de hoy conserva el contratista con que se marcó.`
+    : 'El cambio rige desde ahora: las asistencias anteriores conservan el contratista que tenían.';
+  $('perGuardar').disabled = true;
+  $('perDocs').hidden = false;
+  $('dlgPersona').showModal();
+}
+
+async function guardarFichaPersona() {
+  const id = estado.personaFicha, nuevo = $('perContratista').value;
+  const t = estado.trabajadores.find(x => x.id === id);
+  if (!t || !nuevo || nuevo === t.contratistaId) { $('dlgPersona').close(); return; }
+  $('perGuardar').disabled = true;
+  await guardarCambioMaestro(id, { contratistaId: nuevo }, `${t.nombre}: ahora con ${estado.contratistas.get(nuevo)?.nombre || 'el contratista elegido'}.`);
+  actualizarPendientes();
+  $('dlgPersona').close();
+}
+
+function configurarFichaPersona() {
+  const abrir = (e) => {
+    if (e.target.closest('[data-docs],[data-pasar],button')) return; // los botones de la fila hacen lo suyo
+    const f = e.target.closest('[data-persona]'); if (f) abrirFichaPersona(f.dataset.persona);
+  };
+  $('listaTrabajadores').addEventListener('click', abrir);
+  $('listaTrabajadores').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-persona]')) { e.preventDefault(); abrirFichaPersona(e.target.dataset.persona); }
+  });
+  $('perContratista').addEventListener('change', () => {
+    const t = estado.trabajadores.find(x => x.id === estado.personaFicha);
+    $('perGuardar').disabled = !t || $('perContratista').value === (t.contratistaId || '');
+  });
+  $('perGuardar').addEventListener('click', guardarFichaPersona);
+  $('perDocs').addEventListener('click', () => { $('dlgPersona').close(); abrirDocumentos(estado.personaFicha); });
+  $('perCerrar').addEventListener('click', () => $('dlgPersona').close());
 }
 
 /* ---------- Avisos ---------- */

@@ -25,6 +25,8 @@ const NOMBRES = {
   // Fase 3: auditoría y salud
   AUD: 'Auditoria',             // PK día en Chile AAAA-MM-DD   RK fechaUTC_id  (solo se agregan filas)
   DISP: 'Dispositivos',         // PK 'D'        RK dispositivoId  (último estado informado por cada teléfono)
+  // Asistencia rápida (foto + contratista, se identifica después)
+  RAP: 'AsistenciasRapidas',    // PK empresa_AAAAMM  RK AAAA-MM-DD_id
 };
 
 function cadena() {

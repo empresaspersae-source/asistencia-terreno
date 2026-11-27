@@ -6,7 +6,7 @@ import {
 import { descargarXlsx } from './xlsx.js';
 
 const v = { eventos: [], limite: PASO, cargado: false };
-const CATEGORIA = (t) => t.startsWith('ASISTENCIA') ? 'asis' : t.startsWith('PERSONA') ? 'pers' : t.startsWith('CONTRATISTA') ? 'cont'
+const CATEGORIA = (t) => t.startsWith('ASISTENCIA') || t.startsWith('RAPIDA') ? 'asis' : t.startsWith('PERSONA') ? 'pers' : t.startsWith('CONTRATISTA') ? 'cont'
   : t.startsWith('DOCUMENTO') ? 'docs' : t.includes('SESION') || t === 'CAMBIO_EMPRESA' ? 'ses' : t.includes('ERROR') || t.endsWith('RECHAZADA') ? 'err' : 'sis';
 
 export function iniciarAuditoria() {

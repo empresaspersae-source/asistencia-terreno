@@ -482,3 +482,42 @@ body { transition: background-color .2s, color .2s; }
 .est-cola li { padding: 8px 10px; border: 1px solid var(--linea); border-radius: 8px; }
 .est-cola li.err { border-color: var(--rojo); }
 .est-err { color: var(--rojo); font-size: .85rem; }
+
+/* ---------- Asistencia rápida (foto + contratista, RUT después) ---------- */
+.resumen-botones { display: flex; gap: 6px; flex: none; }
+.btn-rapida { border-color: var(--azul); color: var(--azul); }
+.btn-rapida[hidden] { display: none; }
+.aviso-rapidas { display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--azul);
+  border-radius: var(--radio); background: var(--azul-claro); color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.aviso-rapidas[hidden] { display: none; }
+.aviso-rapidas #rapidasTexto { flex: 1; }
+.aviso-rapidas .ar-accion { color: var(--azul); white-space: nowrap; }
+.rapida-foto { margin: 6px 0 4px; }
+.rapida-foto .btn-foto-grande { width: 100%; min-height: 140px; border: 2px dashed var(--azul); border-radius: var(--radio); background: var(--azul-claro);
+  color: var(--azul); font: inherit; font-weight: 700; font-size: 1.1rem; cursor: pointer; display: grid; place-items: center; gap: 4px; }
+.rapida-foto .btn-foto-grande span { font-size: 2rem; }
+.rapida-foto .rf-vista { position: relative; }
+.rapida-foto img { width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--radio); background: var(--fondo); display: block; }
+.rapida-foto .rf-cambiar { margin-top: 6px; width: 100%; }
+.rapida-conteo { text-align: center; margin-top: 10px; }
+.dlg-rapidas .rl-lista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.rl-item { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: center; width: 100%; padding: 8px; border: 1px solid var(--linea);
+  border-radius: var(--radio); background: var(--superficie); color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.rl-item img, .rl-sinfoto { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--fondo); display: grid; place-items: center; font-size: 1.6rem; }
+.rl-item .rl-t { font-weight: 700; }
+.rl-item .rl-m { color: var(--tinta-suave); font-size: .88rem; }
+.rl-item .rl-accion { color: var(--azul); font-weight: 700; font-size: .9rem; }
+.rl-dia { margin: 12px 0 0; font-size: .9rem; color: var(--tinta-suave); text-transform: capitalize; }
+.ri-foto img { width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radio); background: var(--fondo); display: block; }
+.ri-sinfoto { padding: 18px; border: 1px dashed var(--linea); border-radius: var(--radio); text-align: center; color: var(--tinta-suave); }
+.ri-datos { margin: 8px 0; }
+.ri-persona { margin: 6px 0; padding: 10px; border-radius: var(--radio); background: var(--verde-claro); }
+.ri-persona.error { background: var(--rojo-claro); color: var(--rojo); }
+.ri-oculto { display: none; }
+.ri-check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: .95rem; }
+/* Tocar el nombre abre la ficha rápida (cambiar contratista) */
+.f-info[data-persona] { cursor: pointer; border-radius: 6px; }
+.f-info[data-persona]:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.f-cambiar { color: var(--azul); font-size: .8rem; font-weight: 600; margin-left: 4px; white-space: nowrap; }
+.resumen-fila { flex-wrap: wrap; row-gap: 6px; }
+.resumen-fila .resumen-botones { margin-left: auto; }

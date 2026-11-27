@@ -81,10 +81,17 @@
       <div class="resumen">
         <div class="resumen-fila">
         <p class="resumen-texto"><strong id="statPresentes">0</strong> de <strong id="statTotal">0</strong> presentes · faltan <strong id="statFaltan">0</strong></p>
-        <button id="btnNuevo" class="btn-nuevo" type="button">+ Persona nueva</button>
+        <div class="resumen-botones">
+          <button id="btnRapida" class="btn-nuevo btn-rapida" type="button" aria-label="Asistencia rápida: foto y contratista, RUT después">📷 Rápida</button>
+          <button id="btnNuevo" class="btn-nuevo" type="button">+ Persona nueva</button>
+        </div>
         </div>
         <div class="barra" aria-hidden="true"><span id="barraAvance"></span></div>
       </div>
+
+      <button id="avisoRapidas" class="aviso-rapidas" type="button" hidden>
+        <span class="ar-icono" aria-hidden="true">📷</span><span id="rapidasTexto"></span><strong class="ar-accion">Completar</strong>
+      </button>
 
       <div id="chipsContratistas" class="chips" role="group" aria-label="Filtrar por contratista"></div>
 
@@ -219,6 +226,41 @@
       <button id="nGuardar" class="btn-grande" type="submit">Guardar persona</button>
       <button id="nCancelar" class="btn-sec" type="button">Cancelar</button>
     </form>
+  </dialog>
+
+  <dialog id="dlgRapida" class="dlg-nuevo" aria-labelledby="tRapida">
+    <form id="formRapida" novalidate>
+      <h2 id="tRapida">Asistencia rápida</h2>
+      <p class="nota">Para cuando llega mucha gente: foto y contratista ahora, y el RUT y nombre después. Queda con la hora de este momento.</p>
+      <div id="rFoto" class="rapida-foto"></div>
+      <label class="check-galeria"><input type="checkbox" data-galeria> La foto ya está en el teléfono (elegir de la galería)</label>
+      <label class="campo" for="rContratista">Contratista</label>
+      <select id="rContratista" required></select>
+      <label class="campo" for="rNota">Seña para reconocerla <span class="opcional">(opcional)</span></label>
+      <input id="rNota" type="text" maxlength="300" autocomplete="off" placeholder="Ej: polera roja, llegó con Juan Soto">
+      <p id="rapidaError" class="nuevo-error" role="alert" hidden></p>
+      <button id="rGuardarOtra" class="btn-grande" type="submit">Guardar y sacar otra</button>
+      <button id="rGuardar" class="btn-sec" type="button">Guardar y cerrar</button>
+      <button id="rCancelar" class="btn-sec" type="button">Cancelar</button>
+      <p id="rConteo" class="nota rapida-conteo" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog id="dlgRapidas" class="dlg-nuevo dlg-rapidas" aria-labelledby="tRapidas">
+    <div class="dlg-cab"><h2 id="tRapidas">Sin identificar</h2><button type="button" class="btn-sec" data-cerrar-rapidas>Cerrar</button></div>
+    <div id="rapidasCuerpo"></div>
+  </dialog>
+
+  <dialog id="dlgPersona" class="dlg-nuevo" aria-labelledby="perTitulo">
+    <p class="nota">Persona</p>
+    <h2 id="perTitulo"></h2>
+    <p id="perDatos" class="conf-datos"></p>
+    <label class="campo" for="perContratista">Contratista</label>
+    <select id="perContratista"></select>
+    <p id="perNota" class="nota"></p>
+    <button id="perGuardar" class="btn-grande" type="button">Guardar contratista</button>
+    <button id="perDocs" class="btn-sec" type="button">📷 Documentos</button>
+    <button id="perCerrar" class="btn-sec" type="button">Cerrar</button>
   </dialog>
 
   <dialog id="dlgDetalle">

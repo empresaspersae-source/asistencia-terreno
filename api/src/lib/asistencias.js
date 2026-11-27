@@ -8,7 +8,7 @@ const { UUID, FECHA, HORA, TS_LOCAL, normalizarRut, rutClave, texto, idValido } 
 const { EMPRESA_POR_DEFECTO, empresaExiste, listarEmpresas } = require('./empresas');
 const { auditar, quien } = require('./auditoria');
 
-const METODOS = new Set(['MANUAL', 'CARNET', 'QR', 'KIOSCO', 'IMPORTADO']); // IMPORTADO: traído del sistema anterior
+const METODOS = new Set(['MANUAL', 'CARNET', 'QR', 'KIOSCO', 'IMPORTADO', 'RAPIDA']); // IMPORTADO: sistema anterior · RAPIDA: foto + contratista, identificada después
 const pkMes = (empresa, fecha) => `${empresa}_${fecha.slice(0, 4)}${fecha.slice(5, 7)}`;
 const rkDia = (fecha, rutK) => `${fecha}_${rutK}`;
 

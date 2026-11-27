@@ -1,3 +1,44 @@
+# Versión 3.3.0 — Asistencia rápida y cambio de contratista en terreno
+
+## Qué trae
+- **📷 Rápida** (teléfono, al lado de "+ Persona nueva"): cuando llega mucha gente se saca una foto (cédula, cara o lista),
+  se elige el contratista y listo. "Guardar y sacar otra" deja el contratista puesto y abre la cámara de nuevo.
+  Funciona sin señal y se envía sola (los datos primero; la foto después).
+- La persona queda **sin identificar**: ya cuenta como presente (aparte, en el Inicio del panel: "más N sin identificar").
+- **Completar** desde el teléfono (aviso azul en Asistencia) o desde el panel (Asistencia → "Identificar", o la alerta del Inicio):
+  se escribe el RUT; si la persona existe se muestra su nombre, si es nueva se piden nombres y apellidos. Al identificar se crea
+  la asistencia normal con la **fecha y hora de la foto** (método "Asistencia rápida (foto)"). Si la foto era la cédula se puede
+  guardar en sus documentos. Si la persona ya tenía marca ese día, no se duplica.
+- Si la foto es el reverso del carnet, el teléfono intenta leer el RUT solo.
+- **Descartar** (solo panel, con sesión y motivo): foto repetida, persona que se fue, etc. Nunca se borra: queda con motivo, quién y cuándo.
+- **Tocar el nombre** de una persona en la lista de Asistencia abre su ficha rápida para **cambiar el contratista** (rige desde ahora;
+  las marcas ya hechas conservan el contratista con que se marcaron).
+- Bitácora: "Asistencia rápida (sin identificar)", "… identificada", "… descartada".
+
+## Modelo de datos nuevo (solo se agrega; no hay migración)
+- Tabla **AsistenciasRapidas**: PK `empresa_AAAAMM`, RK `AAAA-MM-DD_id`. Estados PENDIENTE → IDENTIFICADA | DESCARTADA.
+- Fotos en el mismo contenedor privado: `rapidas/{empresa}/{fecha}/{id}.jpg`. Verlas exige sesión @monfrut.cl (pueden ser cédulas).
+- La tabla se crea sola en el primer uso. Teléfono: base local v7 (almacén `rapidas`), se actualiza sola.
+
+## Pasos
+- Publicación automática: al subir el cambio al repositorio se prueban las 54 pruebas del servidor y se publica.
+- Los teléfonos toman la versión 3.3.0 al abrir la app con señal.
+
+## Prueba en terreno (checklist)
+1. 📷 Rápida → foto → contratista → "Guardar y sacar otra" ×3. El aviso azul dice "3 personas sin identificar".
+2. Modo avión: 1 rápida más. Aviso amarillo "1 asistencia rápida" pendiente. Quitar modo avión: se envía sola.
+3. Panel → Inicio: KPI "Sin identificar" y alerta. Asistencia → Identificar: se ven las fotos.
+4. Completar una en el teléfono con RUT nuevo (pide nombre) y otra con RUT existente (muestra el nombre).
+5. Completar una en el panel. Descartar otra con motivo. En el teléfono desaparecen al refrescar.
+6. Asistencia del panel, filtro Método = "Asistencia rápida (foto)": están con la hora de la foto.
+7. En la lista del teléfono tocar un nombre → cambiar contratista → la fila muestra el nuevo.
+
+## Riesgos y cómo se cubren
+- *Dos fotos de la misma persona*: al identificar la segunda con el mismo RUT no se duplica la asistencia ("ya tenía marca").
+- *Se identifica en el teléfono y en el panel a la vez*: gana la primera; la otra queda como "ya tenía marca" o rechazada, sin duplicar.
+- *Quedan sin identificar*: siguen en el aviso del teléfono y en la alerta del Inicio (60 días hacia atrás) hasta resolverlas.
+- *Las rápidas no entran a días-hombre ni a los Excel* hasta identificarlas (no tienen RUT).
+
 # Fase 3 — Auditoría, almacenamiento y salud del sistema
 
 > Se publica igual que las fases anteriores (zip → `2_publicar_app.sh`). **No requiere migración** ni

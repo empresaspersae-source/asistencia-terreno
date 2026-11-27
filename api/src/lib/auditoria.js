@@ -31,6 +31,9 @@ const TIPOS = {
   CAMBIO_EMPRESA: 'Cambio de empresa',
   IMPORTACION: 'Importación',
   MIGRACION: 'Migración',
+  RAPIDA_REGISTRADA: 'Asistencia rápida (sin identificar)',
+  RAPIDA_IDENTIFICADA: 'Asistencia rápida identificada',
+  RAPIDA_DESCARTADA: 'Asistencia rápida descartada',
 };
 /** Eventos que puede enviar un teléfono (los demás los genera el servidor). */
 const TIPOS_TELEFONO = new Set(['INICIO_SESION', 'CIERRE_SESION', 'CAMBIO_EMPRESA', 'ERROR_SINCRONIZACION']);
