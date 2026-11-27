@@ -282,3 +282,15 @@ tr.anulada-fila td:last-child, tr.anulada-fila td:first-child { text-decoration:
 button.kpi-espacio { cursor: pointer; }
 button.kpi-espacio:hover { border-color: var(--serie); }
 .kpi-hueco { min-height: 92px; border-radius: var(--radio); background: var(--superficie); border: 1px dashed var(--linea); }
+
+/* ---------- Instalar app en el celular ---------- */
+.p-top-der .btn-instalar { min-height: 40px; }
+.ac-cuerpo { display: grid; grid-template-columns: 240px 1fr; gap: 20px; align-items: start; }
+@media (max-width: 600px) { .ac-cuerpo { grid-template-columns: 1fr; } }
+.ac-qr { display: grid; gap: 8px; justify-items: center; }
+.ac-qr #acQr { width: 220px; height: 220px; padding: 6px; background: #fff; border-radius: 12px; border: 1px solid var(--linea); }
+.ac-qr #acQr svg { width: 100%; height: 100%; display: block; }
+.ac-link { font-size: .85rem; word-break: break-all; text-align: center; }
+.ac-pasos h3 { margin: 12px 0 4px; font-size: 1rem; }
+.ac-pasos ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.4; }
+.ac-pasos p { margin: 0; }

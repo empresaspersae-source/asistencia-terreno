@@ -12,6 +12,7 @@ import { iniciarContratistas, prepararContratistas, abrirContratista, filtrarCon
 import { iniciarAuditoria, cargarAuditoria, filtrarAuditoria } from './panel-auditoria.js';
 import { iniciarSalud, cargarSalud } from './panel-salud.js';
 import { iniciarRapidas } from './panel-rapidas.js';
+import { iniciarAppCelular } from './panel-app.js';
 
 const VISTAS = ['inicio', 'asistencia', 'personas', 'contratistas', 'auditoria', 'salud'];
 let vista = 'inicio';
@@ -115,6 +116,7 @@ async function init() {
     : 'Vista previa: muestra solo los datos guardados en este navegador.';
   activarTooltips();
   iniciarInicio(); iniciarAsistencia(); iniciarPersonas(); iniciarContratistas(); iniciarAuditoria(); iniciarSalud();
+  iniciarAppCelular();
   iniciarRapidas({ despuesDeCambio: () => { cargadas.delete('inicio'); if (vista === 'asistencia') cargarAsistencia(); } });
 
   document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', (ev) => { ev.preventDefault(); mostrar(b.dataset.vista); }));

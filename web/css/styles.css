@@ -521,3 +521,9 @@ body { transition: background-color .2s, color .2s; }
 .f-cambiar { color: var(--azul); font-size: .8rem; font-weight: 600; margin-left: 4px; white-space: nowrap; }
 .resumen-fila { flex-wrap: wrap; row-gap: 6px; }
 .resumen-fila .resumen-botones { margin-left: auto; }
+
+/* ---------- Botón instalar app ---------- */
+.btn-instalar { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--linea);
+  border-radius: 999px; background: var(--superficie); color: var(--tinta); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.btn-instalar[hidden] { display: none; }
+.pasos-instalar { margin: 10px 0 16px; padding-left: 22px; display: grid; gap: 10px; line-height: 1.4; }

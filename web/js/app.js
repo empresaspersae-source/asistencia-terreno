@@ -1,6 +1,7 @@
 // app.js — Interfaz: conecta la UI con los módulos de datos, asistencia, búsqueda y sincronización.
 import { openDB, getMeta, setMeta, solicitarAlmacenamientoPersistente, resumenDocumentos } from './db.js';
 import { crearRapida, pendientesDeIdentificar, identificarRapida, descargarRapidas } from './rapidas.js';
+import { iniciarInstalacion } from './instalar.js';
 import { TIPOS_DOCUMENTO, procesarFoto, crearRegistroDocumento, guardarDocumento, documentosDe, eliminarDocumentoPendiente, faltantes, rutDesdeFoto, nombreTipo } from './documentos.js';
 import { pasarAsistencia, asistenciasDelDia, presenteEnOtrasEmpresas, obtenerHistorial, filtrarHistorial, generarCSV, SYNC } from './attendance.js';
 import { listarEmpresas, obtenerEmpresaActiva, fijarEmpresaActiva, empresasDe, habilitadoEn, colorTexto, EMPRESA_POR_DEFECTO } from './empresas.js';
@@ -87,6 +88,11 @@ async function init() {
   }
   configurarEventos();
   iniciarTema();
+  iniciarInstalacion($('btnInstalar'), {
+    alInstalar: () => toast('App instalada: ábrela desde el ícono «Asistencia» de tu pantalla de inicio.'),
+    mostrarPasos: (pasos) => { $('instalarPasos').innerHTML = pasos.map(p => `<li>${p}</li>`).join(''); $('dlgInstalar').showModal(); },
+  });
+  $('cerrarInstalar').addEventListener('click', () => $('dlgInstalar').close());
   renderTodo();
   iniciarMonitorConexion(onConexion);
   await actualizarPendientes();

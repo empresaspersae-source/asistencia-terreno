@@ -32,6 +32,10 @@
         <div id="estadoConexion" class="conn" role="status" aria-live="polite">
           <span class="dot" aria-hidden="true"></span><span class="conn-text">…</span>
         </div>
+        <button id="btnInstalar" class="btn-instalar" type="button" hidden aria-label="Instalar la app en este teléfono">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Instalar</span>
+        </button>
         <button id="btnTema" class="btn-tema" type="button" aria-label="Cambiar a modo noche"></button>
       </div>
     </div>
@@ -329,6 +333,13 @@
   <dialog id="dlgEstado" class="dlg-nuevo dlg-estado" aria-labelledby="tEstado">
     <div class="dlg-cab"><h2 id="tEstado">Estado del teléfono</h2><button type="button" class="btn-sec" data-cerrar-estado>Cerrar</button></div>
     <div id="estadoCuerpo"></div>
+  </dialog>
+
+  <dialog id="dlgInstalar" class="dlg-nuevo" aria-labelledby="tInstalar">
+    <h2 id="tInstalar">Instalar la app en el teléfono</h2>
+    <p class="nota">Queda como una app más en la pantalla de inicio: abre a pantalla completa y funciona sin señal.</p>
+    <ol id="instalarPasos" class="pasos-instalar"></ol>
+    <button id="cerrarInstalar" class="btn-grande" type="button">Entendido</button>
   </dialog>
 
   <dialog id="dlgPregunta" class="dlg-pregunta" aria-labelledby="pTitulo">

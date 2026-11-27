@@ -26,6 +26,10 @@
     <label class="p-empresa-sel">Empresa <select id="fEmpresa" aria-label="Empresa"></select></label>
     <div class="p-top-der">
       <span id="pUsuario" class="p-usuario"></span>
+      <button id="btnAppCel" class="btn-instalar" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Instalar app</span>
+      </button>
       <button id="btnTema" class="btn-tema" type="button" aria-label="Cambiar a modo noche"></button>
     </div>
   </header>
@@ -230,6 +234,18 @@
 
   <dialog id="dlgPersona" class="p-dlg p-dlg-ficha" aria-label="Ficha de la persona"><div id="fichaPersona"></div></dialog>
   <dialog id="dlgContratista" class="p-dlg p-dlg-ficha" aria-label="Ficha del contratista"><div id="fichaContratista"></div></dialog>
+  <dialog id="dlgAppCel" class="p-dlg" aria-labelledby="acTitulo">
+    <div class="p-dlg-cab"><h2 id="acTitulo">Instalar la app en el celular</h2><button class="btn-sec" type="button" data-cerrar>Cerrar</button></div>
+    <div class="ac-cuerpo">
+      <div class="ac-qr"><div id="acQr" role="img" aria-label="Código QR con la dirección de la app"></div><a id="acLink" class="ac-link" target="_blank" rel="noopener"></a>
+        <button id="acCopiar" class="btn-sec" type="button">Copiar enlace</button></div>
+      <div class="ac-pasos">
+        <p><strong>1.</strong> Escanea el código con la cámara del celular (o envía el enlace por WhatsApp).</p>
+        <h3>Android</h3><ol id="acAndroid"></ol>
+        <h3>iPhone</h3><ol id="acIphone"></ol>
+      </div>
+    </div>
+  </dialog>
   <dialog id="dlgRapidas" class="p-dlg p-dlg-ancho" aria-labelledby="rTitulo">
     <div class="p-dlg-cab"><h2 id="rTitulo">Sin identificar</h2><button class="btn-sec" type="button" data-cerrar>Cerrar</button></div>
     <p class="p-nota">Personas marcadas con <strong>asistencia rápida</strong> (foto y contratista). Ya cuentan como presentes. Al identificarlas se crea su asistencia normal con la hora de la foto.</p>
