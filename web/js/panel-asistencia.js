@@ -2,6 +2,7 @@
 import {
   $, e, TODAS, PASO, asistencias, rango, diasEntre, fechaLocal, formatearFecha, fechaCorta, diaSemana, escapeHtml, num,
   normalizar, nombreEmpresa, colorEmpresa, nombreContratista, METODOS, nav, aviso, fuente, exigirEdicion, SIN_SESION,
+  llenarSelectContratistasConDatos,
 } from './panel-base.js';
 import { descargarXlsx, descargarCsv } from './xlsx.js';
 import { renderAvisoRapidas, abrirRapidas } from './panel-rapidas.js';
@@ -52,10 +53,8 @@ export async function filtrarAsistencia({ filtro, contratistaId, persona } = {})
 }
 
 export function llenarFiltrosAsistencia() {
-  const sel = $('aCont'), actual = sel.value;
-  sel.innerHTML = '<option value="">Todos</option>' + [...e.contratistas.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
-  sel.value = e.contratistas.has(actual) ? actual : '';
+  // Contratistas: se llenan al cargar cada rango, solo con los que tienen asistencia en esas fechas
+  llenarSelectContratistasConDatos($('aCont'), v.lista);
   $('aMetodo').innerHTML = '<option value="">Todos</option>' + Object.entries(METODOS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 }
 
@@ -65,6 +64,7 @@ export async function cargar() {
   $('aResumen').textContent = 'Cargando…';
   try { v.lista = await asistencias(d, h, { incluirAnuladas: true }); }
   catch (err) { $('aResumen').textContent = `No se pudo cargar la asistencia: ${err.message}`; v.lista = []; }
+  llenarSelectContratistasConDatos($('aCont'), v.lista); // solo los que tienen datos en estas fechas
   // usuarios que marcaron en el rango
   const sel = $('aUsuario'), actual = sel.value;
   const usuarios = [...new Set(v.lista.map(a => a.registradoPorNombre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));

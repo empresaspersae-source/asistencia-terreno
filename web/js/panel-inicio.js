@@ -2,7 +2,7 @@
 import {
   $, e, TODAS, asistencias, nav, fechaLocal, sumarDias, diasEntre, num, pct, fechaCorta, diaSemana, escapeHtml,
   nombreContratista, nombreEmpresa, docsDePersona, docsDeContratista, estadoVencimiento, gruposDuplicados, formatearFecha,
-  conServidor, fuente,
+  conServidor, fuente, llenarSelectContratistasConDatos,
 } from './panel-base.js';
 import { barrasH, columnas, variacion } from './panel-graficos.js';
 import { faltantes } from './documentos.js';
@@ -27,12 +27,8 @@ export function iniciarInicio() {
   });
 }
 
-export function llenarContratistasInicio() {
-  const sel = $('iCont'), actual = sel.value;
-  sel.innerHTML = '<option value="">Todos los contratistas</option>' + [...e.contratistas.values()]
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-    .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
-  sel.value = e.contratistas.has(actual) ? actual : '';
+export function llenarContratistasInicio(lista = []) {
+  llenarSelectContratistasConDatos($('iCont'), lista, { todos: 'Todos los contratistas' });
 }
 
 export async function renderInicio() {
@@ -47,6 +43,7 @@ export async function renderInicio() {
   try { todas = await asistencias(desde, dia); }
   catch (err) { $('iEstado').textContent = `No se pudo cargar: ${err.message}`; return; }
   $('iEstado').textContent = '';
+  llenarContratistasInicio(todas.filter(a => a.fecha === dia)); // solo los que tienen asistencia ese día
   const lista = cont ? todas.filter(a => a.contratistaId === cont) : todas;
   const delDia = (f) => lista.filter(a => a.fecha === f);
   const hoy = delDia(dia);

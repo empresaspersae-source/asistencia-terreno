@@ -379,6 +379,25 @@ async function asistenciasTodas(desde, hasta) {
   return l;
 }
 
+/**
+ * Llena un <select> de contratistas SOLO con los que tienen asistencia en la lista dada (con su cantidad de personas).
+ * Si el elegido no tiene datos en el nuevo rango, se conserva marcado "(sin datos)" para que el filtro no cambie sin aviso.
+ */
+export function llenarSelectContratistasConDatos(sel, lista, { todos = 'Todos' } = {}) {
+  const actual = sel.value;
+  const m = new Map();
+  for (const a of lista) {
+    if (a.anulada || !a.contratistaId) continue;
+    if (!m.has(a.contratistaId)) m.set(a.contratistaId, { nombre: e.contratistas.get(a.contratistaId)?.nombre || a.contratista || a.contratistaId, ruts: new Set() });
+    m.get(a.contratistaId).ruts.add(a.rutK);
+  }
+  const ops = [...m.entries()].sort((x, y) => x[1].nombre.localeCompare(y[1].nombre, 'es'));
+  if (actual && !m.has(actual)) ops.unshift([actual, { nombre: `${e.contratistas.get(actual)?.nombre || actual} (sin datos en estas fechas)`, ruts: null }]);
+  sel.innerHTML = `<option value="">${todos} (${ops.filter(o => o[1].ruts).length})</option>` +
+    ops.map(([id, c]) => `<option value="${escapeHtml(id)}">${escapeHtml(c.nombre)}${c.ruts ? ` · ${c.ruts.size}` : ''}</option>`).join('');
+  sel.value = actual && ops.some(o => o[0] === actual) ? actual : '';
+}
+
 /* ---------------- Documentos: vencimientos ---------------- */
 export function estadoVencimiento(vence, hoy = fechaLocal()) {
   if (!vence) return null;
