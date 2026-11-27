@@ -117,6 +117,7 @@ async function init() {
   activarTooltips();
   iniciarInicio(); iniciarAsistencia(); iniciarPersonas(); iniciarContratistas(); iniciarAuditoria(); iniciarSalud();
   iniciarAppCelular();
+  $('btnRecargar').addEventListener('click', () => { $('btnRecargar').disabled = true; location.reload(); });
   iniciarRapidas({ despuesDeCambio: () => { cargadas.delete('inicio'); if (vista === 'asistencia') cargarAsistencia(); } });
 
   document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', (ev) => { ev.preventDefault(); mostrar(b.dataset.vista); }));

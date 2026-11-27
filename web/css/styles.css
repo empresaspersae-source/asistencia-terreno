@@ -527,3 +527,8 @@ body { transition: background-color .2s, color .2s; }
   border-radius: 999px; background: var(--superficie); color: var(--tinta); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
 .btn-instalar[hidden] { display: none; }
 .pasos-instalar { margin: 10px 0 16px; padding-left: 22px; display: grid; gap: 10px; line-height: 1.4; }
+.btn-recargar svg { display: block; margin: auto; }
+.btn-recargar.girando svg { animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn-recargar.girando svg { animation: none; } }
+.topbar-acciones { flex-wrap: wrap; justify-content: flex-end; }

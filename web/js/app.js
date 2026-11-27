@@ -93,6 +93,7 @@ async function init() {
     mostrarPasos: (pasos) => { $('instalarPasos').innerHTML = pasos.map(p => `<li>${p}</li>`).join(''); $('dlgInstalar').showModal(); },
   });
   $('cerrarInstalar').addEventListener('click', () => $('dlgInstalar').close());
+  $('btnRecargar').addEventListener('click', recargarApp);
   renderTodo();
   iniciarMonitorConexion(onConexion);
   await actualizarPendientes();
@@ -1794,6 +1795,21 @@ function configurarFichaPersona() {
   $('perGuardar').addEventListener('click', guardarFichaPersona);
   $('perDocs').addEventListener('click', () => { $('dlgPersona').close(); abrirDocumentos(estado.personaFicha); });
   $('perCerrar').addEventListener('click', () => $('dlgPersona').close());
+}
+
+/* ---------- Recargar: primero envía lo pendiente y busca versión nueva; los datos del teléfono no se pierden ---------- */
+async function recargarApp() {
+  const b = $('btnRecargar');
+  b.disabled = true; b.classList.add('girando');
+  toast('Recargando…');
+  try {
+    if (navigator.onLine && backendConfigurado()) {
+      await Promise.race([enviarAhora(), new Promise(r => setTimeout(r, 8000))]); // no esperar más de 8 s
+      const reg = await navigator.serviceWorker?.getRegistration?.();
+      await Promise.race([reg?.update?.(), new Promise(r => setTimeout(r, 4000))]).catch(() => {});
+    }
+  } catch (e) { console.warn(e); }
+  location.reload();
 }
 
 /* ---------- Avisos ---------- */
