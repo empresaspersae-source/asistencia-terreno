@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f8a4c" id="metaTema">
+  <script>
+    // Aplica el tema guardado ANTES de dibujar la página (evita un destello blanco de noche)
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('asistencia.tema'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      document.getElementById('metaTema').content = t === 'dark' ? '#171e1b' : '#ffffff';
+    })();
+  </script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Asistencia en terreno</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar" id="topbar">
+    <div class="topbar-fila">
+      <div class="marca">
+        <h1>Asistencia en terreno</h1>
+        <p id="fechaHoyTexto" class="fecha-hoy"></p>
+      </div>
+      <div class="topbar-acciones">
+        <div id="estadoConexion" class="conn" role="status" aria-live="polite">
+          <span class="dot" aria-hidden="true"></span><span class="conn-text">…</span>
+        </div>
+        <button id="btnTema" class="btn-tema" type="button" aria-label="Cambiar a modo noche"></button>
+      </div>
+    </div>
+    <button id="btnEmpresa" class="empresa-banda" type="button">
+      <span class="empresa-etiqueta">Pasando asistencia para</span>
+      <strong id="empresaNombre">…</strong>
+      <span class="empresa-cambiar">Cambiar</span>
+    </button>
+    <button id="btnUsuario" class="usuario-chip" type="button">
+      <span>Pasa asistencia: <strong id="usuarioNombre">…</strong></span>
+      <span class="cambiar">Mi sesión</span>
+    </button>
+  </header>
+
+  <div id="avisoProtocolo" class="banner banner-error" hidden>
+    Abierta como archivo local: el modo sin conexión (Service Worker) no se activa así.
+    Sírvela desde un servidor (ver README).
+  </div>
+  <div id="avisoOffline" class="banner banner-offline" hidden>
+    <strong>Puedes continuar pasando asistencia.</strong>
+    Los registros se guardarán en este dispositivo.
+  </div>
+  <div id="avisoPendientes" class="banner banner-pend" hidden>⏳ <span id="pendTexto"></span></div>
+  <div id="avisoEspacio" class="banner banner-espacio" role="button" tabindex="0" hidden>💾 <span id="espacioTexto"></span></div>
+
+  <main>
+    <!-- ASISTENCIA -->
+    <section id="vista-asistencia" class="vista activa" aria-label="Pasar asistencia">
+      <div class="buscador">
+        <div class="buscador-fila">
+          <div class="campo-busqueda">
+            <input id="buscarTrabajador" type="search" enterkeyhint="done" autocomplete="off" autocorrect="off"
+              autocapitalize="off" spellcheck="false" placeholder="Nombre o RUT" aria-label="Buscar trabajador por nombre o RUT">
+            <button id="btnLimpiar" class="btn-limpiar" type="button" aria-label="Borrar búsqueda" hidden>✕</button>
+          </div>
+          <button id="btnTeclado" class="btn-icono" type="button">123</button>
+          <button id="btnEscanear" class="btn-icono btn-escanear" type="button" aria-label="Escanear carnet con la cámara">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Carnet</span>
+          </button>
+        </div>
+        <p id="infoResultados" class="info-resultados" aria-live="polite"></p>
+      </div>
+
+      <div id="confirmacion" class="confirmacion" role="status" aria-live="assertive"></div>
+
+      <div class="resumen">
+        <div class="resumen-fila">
+        <p class="resumen-texto"><strong id="statPresentes">0</strong> de <strong id="statTotal">0</strong> presentes · faltan <strong id="statFaltan">0</strong></p>
+        <button id="btnNuevo" class="btn-nuevo" type="button">+ Persona nueva</button>
+        </div>
+        <div class="barra" aria-hidden="true"><span id="barraAvance"></span></div>
+      </div>
+
+      <div id="chipsContratistas" class="chips" role="group" aria-label="Filtrar por contratista"></div>
+
+      <div class="seg" role="group" aria-label="Filtrar por estado">
+        <button type="button" data-estado="pendientes" aria-pressed="true">Sin marcar</button>
+        <button type="button" data-estado="presentes" aria-pressed="false">Presentes</button>
+        <button type="button" data-estado="todos" aria-pressed="false">Todos</button>
+      </div>
+
+      <ul id="listaTrabajadores" class="lista lista-filas"></ul>
+      <button id="verMas" class="btn-sec btn-ver-mas" type="button" hidden></button>
+    </section>
+
+    <!-- HISTORIAL -->
+    <section id="vista-historial" class="vista" aria-label="Historial de asistencia">
+      <h2 class="titulo-vista">Historial de asistencia</h2>
+      <div class="filtros">
+        <input id="hBuscar" type="search" placeholder="Nombre, RUT, contratista, usuario o ID" aria-label="Buscar en historial">
+        <div class="fila2">
+          <input id="hFecha" type="date" aria-label="Fecha">
+          <select id="hEmpresa" aria-label="Empresa">
+            <option value="ACTIVA">Empresa activa</option>
+            <option value="TODAS">Todas en este teléfono</option>
+          </select>
+        </div>
+        <div class="fila2">
+          <select id="hSync" aria-label="Estado de sincronización">
+            <option value="">Cualquier estado</option>
+            <option value="PENDING">Pendiente</option>
+            <option value="SYNCED">Sincronizado</option>
+            <option value="ERROR">Error</option>
+          </select>
+        </div>
+        <div class="fila2">
+          <select id="hContratista" aria-label="Contratista"></select>
+          <select id="hUsuario" aria-label="Registrado por"></select>
+        </div>
+        <div class="fila2">
+          <button id="hLimpiar" class="btn-sec" type="button">Limpiar filtros</button>
+          <button id="hExportar" class="btn-sec" type="button">Exportar CSV</button>
+        </div>
+      </div>
+      <p id="hContador" class="contador"></p>
+      <ul id="listaHistorial" class="lista"></ul>
+    </section>
+
+    <!-- CONTRATISTAS -->
+    <section id="vista-contratistas" class="vista" aria-label="Contratistas">
+      <h2 class="titulo-vista">Contratistas</h2>
+      <p class="nota">Desactivar o renombrar un contratista no cambia las asistencias ya registradas.</p>
+      <button id="btnNuevoContratista" class="btn-grande btn-nuevo-maestro" type="button">+ Agregar contratista</button>
+      <input id="contBuscar" class="input-simple" type="search" placeholder="Buscar por nombre o RUT" aria-label="Buscar contratista">
+      <p id="contInfo" class="contador"></p>
+      <ul id="listaContratistas" class="lista"></ul>
+    </section>
+
+    <!-- TRABAJADORES -->
+    <section id="vista-trabajadores" class="vista" aria-label="Trabajadores">
+      <h2 class="titulo-vista">Trabajadores</h2>
+      <p class="nota">Los cambios de nombre, contratista o estado se aplican desde ahora en adelante.
+        Las asistencias ya registradas conservan los datos que tenían al momento de marcarlas.</p>
+      <button id="btnNuevoMaestro" class="btn-grande btn-nuevo-maestro" type="button">+ Agregar trabajador</button>
+      <select id="maestroFiltro" class="input-simple" aria-label="Filtrar trabajadores">
+        <option value="">Todos los trabajadores</option>
+        <option value="nuevos">Ingresados en terreno</option>
+        <option value="faltan">Con documentos faltantes</option>
+      </select>
+      <input id="maestroBuscar" class="input-simple" type="search" placeholder="Buscar por nombre o RUT" aria-label="Buscar trabajador">
+      <p id="maestroInfo" class="contador"></p>
+      <ul id="listaMaestro" class="lista"></ul>
+      <button id="maestroMas" class="btn-sec btn-ver-mas" type="button" hidden></button>
+      <dl class="info-disp">
+        <div><dt>Dispositivo</dt><dd id="dispId">—</dd></div>
+        <div><dt>Almacenamiento persistente</dt><dd id="persistInfo">—</dd></div>
+        <div><dt>Servidor de sincronización</dt><dd id="syncInfo">—</dd></div>
+        <div><dt>Espacio en el teléfono</dt><dd id="espacioInfo">—</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button class="tab" type="button" data-vista="asistencia" aria-current="page">Asistencia</button>
+    <button class="tab" type="button" data-vista="historial" aria-current="false">Historial</button>
+    <button class="tab" type="button" data-vista="trabajadores" aria-current="false">Trabajadores</button>
+    <button class="tab" type="button" data-vista="contratistas" aria-current="false">Contratistas</button>
+  </nav>
+
+  <dialog id="dlgSesion" aria-labelledby="tSesion">
+    <h2 id="tSesion">Mi sesión</h2>
+    <p class="nota">Tu nombre queda registrado en cada asistencia que marques.</p>
+    <dl id="sesionInfo" class="det"></dl>
+    <button id="btnCerrarSesion" class="btn-sec btn-peligro" type="button">Cerrar sesión</button>
+    <button id="cerrarSesionDlg" class="btn-sec" type="button">Volver</button>
+  </dialog>
+
+  <dialog id="dlgNuevo" class="dlg-nuevo" aria-labelledby="tNuevo">
+    <form id="formNuevo" novalidate>
+      <h2 id="tNuevo">Agregar persona nueva</h2>
+      <p class="nota">Queda guardada en este teléfono y se envía a la base central cuando haya conexión.</p>
+
+      <label class="campo" for="nRut">RUT</label>
+      <input id="nRut" name="rut" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="12.345.678-5" required>
+      <p id="nuevoRutEstado" class="campo-estado" aria-live="polite"></p>
+      <div id="nuevoExistente" class="nuevo-existente" hidden></div>
+
+      <label class="campo" for="nNombres">Nombres</label>
+      <input id="nNombres" name="nombres" type="text" autocomplete="off" autocapitalize="words" placeholder="Juan Andrés" required>
+
+      <label class="campo" for="nApellidos">Apellidos</label>
+      <input id="nApellidos" name="apellidos" type="text" autocomplete="off" autocapitalize="words" placeholder="Pérez González" required>
+
+      <fieldset class="empresas-campo">
+        <legend>Habilitada en</legend>
+        <div id="nEmpresas" class="empresas-checks"></div>
+      </fieldset>
+
+      <label class="campo" for="nContratista">Contratista</label>
+      <div class="fila-contratista">
+        <select id="nContratista" name="contratista" required></select>
+        <button id="nAgregarContratista" class="btn-sec" type="button">+ Nuevo</button>
+      </div>
+
+      <fieldset class="docs-campo">
+        <legend>Fotos de documentos</legend>
+        <div id="nDocs" class="doc-grilla"></div>
+        <label class="check-galeria"><input type="checkbox" data-galeria> La foto ya está en el teléfono (elegir de la galería)</label>
+      </fieldset>
+
+      <label class="check-marcar"><input id="nMarcar" type="checkbox" checked> Marcar presente ahora</label>
+
+      <p id="nuevoError" class="nuevo-error" role="alert" hidden></p>
+      <button id="nGuardar" class="btn-grande" type="submit">Guardar persona</button>
+      <button id="nCancelar" class="btn-sec" type="button">Cancelar</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlgDetalle">
+    <div id="detalleContenido"></div>
+    <button id="cerrarDetalle" class="btn-sec" type="button">Cerrar</button>
+  </dialog>
+
+  <dialog id="dlgEscaner" class="dlg-escaner" aria-labelledby="tEscaner">
+    <h2 id="tEscaner">Escanear carnet</h2>
+    <div class="visor"><video id="video" playsinline muted></video><span class="marco" aria-hidden="true"></span></div>
+    <p id="escanerEstado" class="nota"></p>
+    <button id="cerrarEscaner" class="btn-sec" type="button">Cancelar</button>
+  </dialog>
+
+  <dialog id="dlgConfirmar" class="dlg-confirmar" aria-labelledby="confNombre">
+    <p class="nota">Carnet leído</p>
+    <h2 id="confNombre"></h2>
+    <p id="confDatos" class="conf-datos"></p>
+    <p id="confYa" class="conf-ya" hidden></p>
+    <button id="confMarcar" class="btn-grande" type="button">Marcar presente</button>
+    <button id="confCancelar" class="btn-sec" type="button">Cancelar</button>
+  </dialog>
+
+  <dialog id="dlgContratista" class="dlg-nuevo" aria-labelledby="tContratista">
+    <form id="formContratista" novalidate>
+      <h2 id="tContratista">Agregar contratista</h2>
+      <p class="nota">Queda guardado en este teléfono y se envía a la base central cuando haya conexión.</p>
+      <label class="campo" for="cNombre">Nombre o razón social</label>
+      <input id="cNombre" type="text" autocomplete="off" autocapitalize="words" placeholder="Servicios Agrícolas Soto SpA" required>
+      <label class="campo" for="cRut">RUT de la empresa <span class="opcional">(opcional)</span></label>
+      <input id="cRut" type="text" autocomplete="off" autocapitalize="characters" placeholder="76.123.456-7">
+      <p id="contError" class="nuevo-error" role="alert" hidden></p>
+      <button id="cGuardar" class="btn-grande" type="submit">Guardar contratista</button>
+      <button id="cCancelar" class="btn-sec" type="button">Cancelar</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlgDocs" class="dlg-nuevo" aria-labelledby="docsTitulo">
+    <p class="nota">Documentos</p>
+    <h2 id="docsTitulo"></h2>
+    <p id="docsDatos" class="conf-datos"></p>
+    <div id="dDocs" class="doc-grilla"></div>
+    <label class="check-galeria"><input type="checkbox" data-galeria> La foto ya está en el teléfono (elegir de la galería)</label>
+    <p class="nota">Las fotos se guardan en este teléfono y se envían a la base central al sincronizar. Una foto ya enviada no se puede quitar desde aquí.</p>
+    <button id="cerrarDocs" class="btn-sec" type="button">Listo</button>
+  </dialog>
+
+  <dialog id="dlgVisor" class="dlg-visor" aria-labelledby="visorTitulo">
+    <h2 id="visorTitulo"></h2>
+    <img id="visorImg" class="visor-img" alt="Foto del documento">
+    <dl id="visorInfo" class="det det-grupo"></dl>
+    <button id="cerrarVisor" class="btn-sec" type="button">Cerrar</button>
+  </dialog>
+
+  <!-- capture="environment" abre directo la cámara trasera; el otro permite elegir de la galería -->
+  <input id="inputCamara" type="file" accept="image/*" capture="environment" hidden>
+  <input id="inputGaleria" type="file" accept="image/*" hidden>
+
+  <dialog id="dlgEmpresa" class="dlg-empresa" aria-labelledby="tEmpresa">
+    <h2 id="tEmpresa">Cambiar empresa</h2>
+    <p class="nota">Las asistencias se registran para la empresa activa. Elige con cuidado: todo el equipo verá el color en la parte de arriba.</p>
+    <ul id="listaEmpresas" class="lista-empresas"></ul>
+    <button id="cerrarEmpresa" class="btn-sec" type="button">Cancelar</button>
+  </dialog>
+
+  <dialog id="dlgEstado" class="dlg-nuevo dlg-estado" aria-labelledby="tEstado">
+    <div class="dlg-cab"><h2 id="tEstado">Estado del teléfono</h2><button type="button" class="btn-sec" data-cerrar-estado>Cerrar</button></div>
+    <div id="estadoCuerpo"></div>
+  </dialog>
+
+  <dialog id="dlgPregunta" class="dlg-pregunta" aria-labelledby="pTitulo">
+    <h2 id="pTitulo"></h2>
+    <p id="pTexto"></p>
+    <button id="pSi" class="btn-grande" type="button"></button>
+    <button id="pNo" class="btn-sec" type="button"></button>
+  </dialog>
+
+  <div id="pantallaSesion" class="pantalla-sesion" hidden></div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

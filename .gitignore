@@ -1,0 +1,13 @@
+node_modules/
+api/local.settings.json
+scripts/salida_recursos.json
+*.log
+
+# Datos personales y respaldos: NUNCA al repositorio
+datos/
+*.xlsx
+*.xls
+*.csv
+*.json.gz
+*.zip
+.env

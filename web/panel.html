@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de asistencia</title>
+  <meta name="theme-color" content="#ffffff" id="metaTema">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('asistencia.tema'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/panel.css">
+</head>
+<body class="panel">
+  <header class="p-top">
+    <div class="p-marca">
+      <h1>Panel de asistencia <span id="pEmpresa" class="p-empresa"></span></h1>
+      <p id="pFuente" class="p-fuente"></p>
+    </div>
+    <label class="p-empresa-sel">Empresa <select id="fEmpresa" aria-label="Empresa"></select></label>
+    <div class="p-top-der">
+      <span id="pUsuario" class="p-usuario"></span>
+      <button id="btnTema" class="btn-tema" type="button" aria-label="Cambiar a modo noche"></button>
+    </div>
+  </header>
+
+  <nav class="p-nav" aria-label="Secciones">
+    <a href="#inicio" data-vista="inicio">Inicio</a>
+    <a href="#asistencia" data-vista="asistencia">Asistencia</a>
+    <a href="#personas" data-vista="personas">Personas</a>
+    <a href="#contratistas" data-vista="contratistas">Contratistas</a>
+    <a href="#auditoria" data-vista="auditoria">Auditoría</a>
+    <a href="#salud" data-vista="salud">Salud</a>
+  </nav>
+
+  <main>
+    <!-- ======================= INICIO ======================= -->
+    <section id="s-inicio" class="p-seccion" aria-labelledby="iTitulo">
+      <div class="p-barra">
+        <h2 id="iTitulo" class="p-h2">Hoy</h2>
+        <div class="p-rapidos" role="group" aria-label="Día">
+          <button type="button" data-idia="hoy">Hoy</button><button type="button" data-idia="ayer">Ayer</button>
+        </div>
+        <label>Día <input id="iDia" type="date"></label>
+        <label>Contratista <select id="iCont"></select></label>
+        <span id="iEstado" class="nota" aria-live="polite"></span>
+      </div>
+      <div id="iKpis" class="kpis"></div>
+      <div id="iComparar" class="p-comparar" aria-label="Comparación de presentes"></div>
+      <div class="g-grid">
+        <article class="g-card g-ancha">
+          <h3>Presentes por contratista</h3>
+          <p class="nota">Según el contratista que tenía cada persona al marcar.</p>
+          <div id="iPorCont"></div>
+          <details class="g-tabla"><summary>Ver como tabla</summary>
+            <table class="p-tabla"><thead><tr><th>Contratista</th><th class="num">Presentes</th></tr></thead><tbody id="iPorContTabla"></tbody></table>
+          </details>
+        </article>
+        <article class="g-card"><h3>Llegadas por hora</h3><p class="nota">Primera marca de cada persona.</p><div id="iHoras"></div></article>
+        <article class="g-card"><h3>Presentes, últimos 8 días</h3><p class="nota">El día elegido va destacado.</p><div id="iSemana"></div></article>
+        <article class="g-card g-ancha"><h3>Alertas</h3><ul id="iAlertas" class="alertas"></ul></article>
+      </div>
+    </section>
+
+    <!-- ======================= ASISTENCIA ======================= -->
+    <section id="s-asistencia" class="p-seccion" hidden>
+      <div class="p-barra">
+        <h2 class="p-h2">Consultas de asistencia</h2>
+        <div class="p-rapidos" role="group" aria-label="Rango rápido">
+          <button type="button" data-arango="hoy">Hoy</button><button type="button" data-arango="ayer">Ayer</button>
+          <button type="button" data-arango="semana">Esta semana</button><button type="button" data-arango="mes">Este mes</button>
+          <button type="button" data-arango="mesAnterior">Mes anterior</button>
+        </div>
+        <label>Desde <input id="aDesde" type="date"></label>
+        <label>Hasta <input id="aHasta" type="date"></label>
+      </div>
+      <div class="p-barra p-barra-2">
+        <label>Contratista <select id="aCont"></select></label>
+        <label class="p-buscar">Persona <input id="aPersona" type="search" placeholder="Nombre o RUT"></label>
+        <label>Registrado por <select id="aUsuario"></select></label>
+        <label>Método <select id="aMetodo"></select></label>
+        <label class="f-check"><input id="aAnuladas" type="checkbox"> Mostrar anuladas</label>
+        <span class="p-sep"></span>
+        <button id="aXlsx" class="btn-sec" type="button">Exportar Excel</button>
+        <button id="aCsv" class="btn-sec" type="button">CSV</button>
+      </div>
+      <p id="aDobles" class="f-aviso" hidden>Mostrando solo personas marcadas en dos empresas el mismo día. <button id="aQuitarDobles" type="button" class="link">Quitar filtro</button></p>
+      <p id="aResumen" class="p-resumen" aria-live="polite"></p>
+      <div class="p-tabs" role="tablist" aria-label="Vista">
+        <button role="tab" type="button" data-avista="lista" aria-selected="true">Lista detallada</button>
+        <button role="tab" type="button" data-avista="contratista" aria-selected="false">Por contratista</button>
+        <button role="tab" type="button" data-avista="persona" aria-selected="false">Por persona</button>
+        <button role="tab" type="button" data-avista="matriz" aria-selected="false">Matriz mensual</button>
+      </div>
+      <div id="av-lista" class="a-vista">
+        <div class="p-tabla-wrap"><table class="p-tabla">
+          <thead><tr><th id="aThEmpresa" hidden>Empresa</th><th>Fecha</th><th>Hora</th><th>Nombre</th><th>RUT</th><th>Contratista (ese día)</th><th>Método</th><th>Registrado por</th><th></th></tr></thead>
+          <tbody id="aTabla"></tbody></table></div>
+        <button id="aMas" class="btn-sec p-mas" type="button" hidden></button>
+      </div>
+      <div id="av-contratista" class="a-vista" hidden>
+        <p class="nota">Personas presentes por contratista cada día. Días-hombre: cada persona presente un día cuenta 1.</p>
+        <div class="p-tabla-wrap"><table class="p-tabla p-matriz" id="aMatrizCont"></table></div>
+      </div>
+      <div id="av-persona" class="a-vista" hidden>
+        <div class="p-tabla-wrap"><table class="p-tabla">
+          <thead><tr><th>Nombre</th><th>RUT</th><th>Contratista (último)</th><th id="aThEmpresas" hidden>Empresas</th><th class="num">Días presente</th><th>Primera</th><th>Última</th></tr></thead>
+          <tbody id="aTablaP"></tbody></table></div>
+        <button id="aMasP" class="btn-sec p-mas" type="button" hidden></button>
+      </div>
+      <div id="av-matriz" class="a-vista" hidden>
+        <p class="nota">Personas × días con ✓, lista para la planilla de pago. Fines de semana sombreados.</p>
+        <div class="p-tabla-wrap p-matriz-wrap"><table class="p-tabla p-matriz p-matriz-mes" id="aMatriz"></table></div>
+      </div>
+    </section>
+
+    <!-- ======================= PERSONAS ======================= -->
+    <section id="s-personas" class="p-seccion" hidden>
+      <div class="p-barra">
+        <h2 class="p-h2">Personas</h2>
+        <div class="p-tabs p-tabs-in" role="tablist" aria-label="Vista">
+          <button role="tab" type="button" data-pvista="lista" aria-selected="true">Lista</button>
+          <button role="tab" type="button" data-pvista="duplicados" aria-selected="false">Posibles duplicados<span id="pDupN"></span></button>
+          <button role="tab" type="button" data-pvista="importar" aria-selected="false">Importar desde Excel</button>
+        </div>
+      </div>
+      <div id="pv-lista" class="p-pvista">
+        <div class="p-barra p-barra-2">
+          <label class="p-buscar">Buscar <input id="pBuscar" type="search" placeholder="Nombre, apellido o RUT (con o sin puntos)" autocomplete="off"></label>
+          <label>Estado <select id="pEstado">
+            <option value="">Todas (menos fusionadas)</option><option value="ACTIVO">Activos</option><option value="INACTIVO">Inactivos</option>
+            <option value="BLOQUEADO">Bloqueados</option><option value="FUSIONADA">Fusionadas</option><option value="TODAS">Todos</option></select></label>
+          <label>Contratista <select id="pCont"></select></label>
+          <label>Documentos <select id="pDocs"><option value="">Todos</option><option value="faltan">Faltan obligatorios</option><option value="vencidos">Vencidos o por vencer</option></select></label>
+          <span class="p-sep"></span>
+          <button id="pXlsx" class="btn-sec" type="button">Exportar Excel</button>
+        </div>
+        <p id="pAvisoRut" class="f-aviso" hidden></p>
+        <p id="pResumen" class="p-resumen"></p>
+        <div class="p-tabla-wrap"><table class="p-tabla">
+          <thead><tr><th>Nombre</th><th>RUT</th><th>Estado</th><th>Contratista actual</th><th>Empresas</th><th>Documentos</th><th>Origen</th></tr></thead>
+          <tbody id="pTabla"></tbody></table></div>
+        <button id="pMas" class="btn-sec p-mas" type="button" hidden></button>
+      </div>
+      <div id="pv-duplicados" class="p-pvista" hidden>
+        <p id="dupResumen" class="p-resumen"></p>
+        <div id="dupLista" class="dups"></div>
+      </div>
+      <div id="pv-importar" class="p-pvista" hidden>
+        <div class="g-card">
+          <h3>Importar personas desde un archivo</h3>
+          <p>Columnas: <code>rut</code>, <code>nombre</code> y opcionales <code>contratista</code> y <code>empresa</code> (Santa Ana, Bonaterra o las dos separadas por <code>|</code>).
+            En Excel: <em>Archivo → Guardar como → CSV UTF-8</em>. Primero verás una vista previa; nada se guarda hasta confirmar.</p>
+          <p class="nota">Si la persona ya existe, solo se le suman las empresas: no se cambia su nombre, contratista ni estado.</p>
+          <div class="p-barra p-barra-2">
+            <label>Archivo CSV <input id="impArchivo" type="file" accept=".csv,text/csv,text/plain"></label>
+            <button id="impPlantilla" type="button" class="btn-sec">Descargar plantilla</button>
+          </div>
+          <p id="impResumen" class="p-resumen" aria-live="polite"></p>
+          <div id="impTablaWrap" class="p-tabla-wrap f-scroll" hidden><table class="p-tabla">
+            <thead><tr><th>Fila</th><th>RUT</th><th>Nombre</th><th>Contratista</th><th>Empresas</th><th>Resultado</th></tr></thead>
+            <tbody id="impTabla"></tbody></table></div>
+          <button id="impConfirmar" class="btn-grande" type="button" hidden></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= CONTRATISTAS ======================= -->
+    <section id="s-contratistas" class="p-seccion" hidden>
+      <div class="p-barra">
+        <h2 class="p-h2">Contratistas</h2>
+        <label class="p-buscar">Buscar <input id="cBuscar" type="search" placeholder="Razón social o RUT"></label>
+        <label>Mostrar <select id="cFiltro"><option value="">Todos</option><option value="sinRut">Sin RUT</option>
+          <option value="vencidos">Con documentos vencidos o por vencer</option><option value="inactivos">Inactivos</option></select></label>
+        <span class="p-sep"></span>
+        <button id="cXlsx" class="btn-sec" type="button">Exportar Excel</button>
+      </div>
+      <p id="cResumen" class="p-resumen"></p>
+      <div class="p-tabla-wrap"><table class="p-tabla">
+        <thead><tr><th>Razón social</th><th>RUT</th><th>Empresas</th><th class="num">Dotación actual</th><th class="num">Presentes hoy</th><th>Documentos</th><th>Contacto</th></tr></thead>
+        <tbody id="cTabla"></tbody></table></div>
+    </section>
+    <!-- ======================= AUDITORÍA ======================= -->
+    <section id="s-auditoria" class="p-seccion" hidden>
+      <div class="p-barra">
+        <h2 class="p-h2">Auditoría</h2>
+        <div class="p-rapidos" role="group" aria-label="Rango rápido">
+          <button type="button" data-aurango="0">Hoy</button><button type="button" data-aurango="6">7 días</button><button type="button" data-aurango="29">30 días</button>
+        </div>
+        <label>Desde <input id="auDesde" type="date"></label>
+        <label>Hasta <input id="auHasta" type="date"></label>
+        <label>Evento <select id="auTipo"></select></label>
+      </div>
+      <div class="p-barra p-barra-2">
+        <label>Usuario <input id="auUsuario" type="search" placeholder="Nombre o correo"></label>
+        <label class="p-buscar">Buscar <input id="auTexto" type="search" placeholder="Persona, RUT, dispositivo o detalle"></label>
+        <button id="auBuscar" class="btn-sec" type="button">Buscar</button>
+        <span class="p-sep"></span>
+        <button id="auXlsx" class="btn-sec" type="button">Exportar Excel</button>
+      </div>
+      <p class="nota">Registro inmutable: nada se borra ni se edita. Incluye marcas, rechazos, anulaciones, altas y cambios de personas y contratistas,
+        documentos, inicios de sesión, cambios de empresa, sincronizaciones y errores.</p>
+      <p id="auResumen" class="p-resumen" aria-live="polite"></p>
+      <div class="p-tabla-wrap"><table class="p-tabla">
+        <thead><tr><th>Fecha y hora</th><th>Evento</th><th>Usuario</th><th>Dispositivo</th><th>Empresa</th><th>Detalle</th><th></th></tr></thead>
+        <tbody id="auTabla"></tbody></table></div>
+      <button id="auMas" class="btn-sec p-mas" type="button" hidden></button>
+    </section>
+
+    <!-- ======================= SALUD ======================= -->
+    <section id="s-salud" class="p-seccion" hidden>
+      <div class="p-barra">
+        <h2 class="p-h2">Salud del sistema</h2>
+        <span class="p-sep"></span>
+        <button id="saRecalcular" class="btn-sec" type="button">Recalcular ahora</button>
+      </div>
+      <h3 class="p-h3">Almacenamiento en la nube</h3>
+      <div id="saNube"></div>
+      <h3 class="p-h3">Teléfonos</h3>
+      <div id="saTelefonos"></div>
+    </section>
+  </main>
+
+  <dialog id="dlgPersona" class="p-dlg p-dlg-ficha" aria-label="Ficha de la persona"><div id="fichaPersona"></div></dialog>
+  <dialog id="dlgContratista" class="p-dlg p-dlg-ficha" aria-label="Ficha del contratista"><div id="fichaContratista"></div></dialog>
+  <dialog id="dlgDetalle" class="p-dlg"><div id="detalle"></div><button class="btn-sec" type="button" data-cerrar>Cerrar</button></dialog>
+  <dialog id="dlgDocs" class="p-dlg p-dlg-ancho"><div id="docs"></div></dialog>
+  <div id="reporte" class="reporte" aria-hidden="true"></div>
+
+  <script type="module" src="js/panel.js"></script>
+</body>
+</html>
