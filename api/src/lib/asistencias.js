@@ -165,14 +165,14 @@ async function consultarAsistencias(empresas, desde, hasta) {
     estado: a.estado, metodo: a.metodo, validacion: a.validacion, anulada: !!a.anulada,
     anuladaMotivo: a.anuladaMotivo || null, anuladaPorNombre: a.anuladaPorNombre || null, anuladaEn: a.anuladaEn || null,
     registradoPorId: a.registradoPorId, registradoPorNombre: a.registradoPorNombre, registradoPorEmail: a.registradoPorEmail || null,
-    dispositivoId: a.dispositivoId || null, creadoSinConexion: !!a.creadoSinConexion, recibidoEnUtc: a.recibidoEnUtc,
+    dispositivoId: a.dispositivoId || null, creadoSinConexion: !!a.creadoSinConexion, recibidoEnUtc: a.recibidoEnUtc, alertaQr: a.alertaQr || null,
   })).sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora));
 }
 
 /** Formato compacto para rangos largos (dashboard, consultas): columnas + filas, ~60% menos datos. */
 const COLUMNAS = ['id', 'empresaId', 'fecha', 'hora', 'timestamp', 'trabajadorId', 'rut', 'nombre', 'contratistaId', 'contratista',
   'metodo', 'registradoPorNombre', 'registradoPorEmail', 'dispositivoId', 'creadoSinConexion', 'recibidoEnUtc',
-  'anulada', 'anuladaMotivo', 'anuladaPorNombre', 'anuladaEn'];
+  'anulada', 'anuladaMotivo', 'anuladaPorNombre', 'anuladaEn', 'alertaQr'];
 const aTabla = (lista) => ({ columnas: COLUMNAS, filas: lista.map(a => COLUMNAS.map(c => a[c] ?? null)) });
 
 module.exports = { aTabla, COLUMNAS, validarAsistencia, recibirAsistencias, anularAsistencia, consultarAsistencias, entidad, guardarUna, pkMes, rkDia, meses, METODOS };

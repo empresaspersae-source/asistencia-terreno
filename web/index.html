@@ -87,6 +87,7 @@
         <div class="resumen-fila">
         <p class="resumen-texto"><strong id="statPresentes">0</strong> de <strong id="statTotal">0</strong> presentes · faltan <strong id="statFaltan">0</strong></p>
         <div class="resumen-botones">
+          <button id="btnQr" class="btn-nuevo btn-rapida" type="button" aria-label="Mostrar el QR de autoservicio de hoy">▦ QR</button>
           <button id="btnRapida" class="btn-nuevo btn-rapida" type="button" aria-label="Asistencia rápida: foto y contratista, RUT después">📷 Rápida</button>
           <button id="btnNuevo" class="btn-nuevo" type="button">+ Persona nueva</button>
         </div>
@@ -231,6 +232,23 @@
       <button id="nGuardar" class="btn-grande" type="submit">Guardar persona</button>
       <button id="nCancelar" class="btn-sec" type="button">Cancelar</button>
     </form>
+  </dialog>
+
+  <dialog id="dlgQr" class="dlg-qr" aria-labelledby="qrTitulo">
+    <div class="qr-cab">
+      <div><p class="nota">QR de autoservicio · vale solo hoy</p><h2 id="qrTitulo">Escanea para marcar</h2></div>
+      <button id="qrCerrar" class="btn-sec" type="button">Cerrar</button>
+    </div>
+    <p id="qrEmpresa" class="qr-empresa"></p>
+    <div id="qrCodigo" class="qr-codigo" role="img" aria-label="Código QR de autoservicio de hoy"></div>
+    <p id="qrEstado" class="qr-estado" aria-live="polite"></p>
+    <ol class="qr-pasos">
+      <li>El trabajador abre la <strong>cámara de su celular</strong> y apunta al código.</li>
+      <li>Escribe su <strong>RUT</strong> y los <strong>últimos 4 del N° de documento</strong> de su cédula.</li>
+      <li>Le aparece <strong>✓ Presente</strong>. Aquí abajo se ve quién marcó.</li>
+    </ol>
+    <h3 class="qr-sub">Marcaron con QR hoy: <span id="qrCuenta">0</span></h3>
+    <ul id="qrLista" class="qr-lista"></ul>
   </dialog>
 
   <dialog id="dlgRapida" class="dlg-nuevo" aria-labelledby="tRapida">

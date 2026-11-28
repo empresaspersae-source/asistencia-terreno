@@ -27,6 +27,8 @@ const NOMBRES = {
   DISP: 'Dispositivos',         // PK 'D'        RK dispositivoId  (último estado informado por cada teléfono)
   // Asistencia rápida (foto + contratista, se identifica después)
   RAP: 'AsistenciasRapidas',    // PK empresa_AAAAMM  RK AAAA-MM-DD_id
+  // QR de autoservicio: qué celular marcó a quién cada día (alerta "mismo celular")
+  QRC: 'QrCelulares',           // PK AAAA-MM-DD  RK dispositivo_rutK
 };
 
 function cadena() {

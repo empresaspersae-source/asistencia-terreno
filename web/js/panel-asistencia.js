@@ -2,7 +2,7 @@
 import {
   $, e, TODAS, PASO, asistencias, rango, diasEntre, fechaLocal, formatearFecha, fechaCorta, diaSemana, escapeHtml, num,
   normalizar, nombreEmpresa, colorEmpresa, nombreContratista, METODOS, nav, aviso, fuente, exigirEdicion, SIN_SESION,
-  llenarSelectContratistasConDatos,
+  llenarSelectContratistasConDatos, ALERTAS_QR,
 } from './panel-base.js';
 import { descargarXlsx, descargarCsv } from './xlsx.js';
 import { renderAvisoRapidas, abrirRapidas } from './panel-rapidas.js';
@@ -46,6 +46,7 @@ function marcarAtajo(tipo) { document.querySelectorAll('[data-arango]').forEach(
 /** Llamado desde otras secciones (alertas, fichas). */
 export async function filtrarAsistencia({ filtro, contratistaId, persona } = {}) {
   if (filtro === 'rapidas') { await cargar(); return abrirRapidas(); }
+  if (filtro === 'qr-revisar') { $('aMetodo').value = 'QR'; const [d, h] = rango('hoy'); $('aDesde').value = d; $('aHasta').value = h; marcarAtajo('hoy'); }
   if (filtro === 'dobles') { v.soloDobles = true; const [d, h] = rango('hoy'); $('aDesde').value = d; $('aHasta').value = h; marcarAtajo('hoy'); }
   if (contratistaId !== undefined) $('aCont').value = contratistaId;
   if (persona !== undefined) $('aPersona').value = persona;
@@ -112,7 +113,7 @@ function renderLista() {
     ${todas ? `<td><span class="badge-empresa" style="--c:${escapeHtml(colorEmpresa(a.empresaId))}">${escapeHtml(nombreEmpresa(a.empresaId))}</span></td>` : ''}
     <td>${diaSemana(a.fecha)} ${escapeHtml(formatearFecha(a.fecha))}</td><td class="num">${escapeHtml(a.hora.slice(0, 5))}</td>
     <td>${escapeHtml(a.nombre)}</td><td class="num">${escapeHtml(a.rut)}</td><td>${escapeHtml(a.contratista || '—')}</td>
-    <td>${a.anulada ? '<span class="chip-estado bloqueado">Anulada</span>' : escapeHtml(METODOS[a.metodo] || a.metodo)}</td><td>${escapeHtml(a.registradoPorNombre || '')}</td>
+    <td>${a.anulada ? '<span class="chip-estado bloqueado">Anulada</span>' : escapeHtml(METODOS[a.metodo] || a.metodo)}${a.alertaQr && !a.anulada ? ` <span class="chip-falta" title="${escapeHtml(a.alertaQr.split('|').map(x => ALERTAS_QR[x] || x).join(' · '))}">⚠ revisar</span>` : ''}</td><td>${escapeHtml(a.registradoPorNombre || '')}</td>
     <td><button type="button" class="link" data-adet="${i}">Detalle</button></td></tr>`).join('')
     : `<tr><td colspan="${todas ? 9 : 8}" class="p-vacio">Sin registros.</td></tr>`;
   const resto = v.filtradas.length - l.length;
@@ -210,6 +211,7 @@ function verDetalle(i) {
     <div class="det-grupo">${fila('Fecha', formatearFecha(a.fecha))}${fila('Hora', a.hora)}${fila('Hora con zona', a.timestamp)}</div>
     <div class="det-grupo">${fila('Registrado por', a.registradoPorNombre)}${fila('Correo', a.registradoPorEmail)}${fila('Dispositivo', a.dispositivoId)}
       ${fila('Marcado sin conexión', a.creadoSinConexion ? 'Sí' : 'No')}${fila('Recibido en Azure', a.recibidoEnUtc ? new Date(a.recibidoEnUtc).toLocaleString('es-CL') : '—')}</div>
+    ${a.alertaQr ? `<div class="det-grupo det-alerta">${fila('⚠ Revisar (QR)', a.alertaQr.split('|').map(x => ALERTAS_QR[x] || x).join(' · '))}</div>` : ''}
     <div class="det-grupo">${fila('ID asistencia', a.id)}</div>
     ${a.anulada ? `<div class="det-grupo">${fila('Estado', 'ANULADA')}${fila('Motivo', a.anuladaMotivo)}${fila('Anulada por', a.anuladaPorNombre)}${fila('Cuándo', a.anuladaEn ? new Date(a.anuladaEn).toLocaleString('es-CL') : '—')}</div>` : ''}</dl>
     ${!a.anulada ? (e.puedeEditar

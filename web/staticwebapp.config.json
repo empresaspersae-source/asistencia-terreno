@@ -21,6 +21,12 @@
       "statusCode": 404
     },
     {
+      "route": "/marcar.html",
+      "headers": {
+        "Cache-Control": "no-cache"
+      }
+    },
+    {
       "route": "/service-worker.js",
       "headers": {
         "Cache-Control": "no-cache"

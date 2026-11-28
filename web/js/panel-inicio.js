@@ -139,6 +139,8 @@ function tile(titulo, valor, detalle, clase = '') {
 
 function renderAlertas(dia, hoy, rapidas = []) {
   const alertas = [];
+  const qrRevisar = hoy.filter(a => a.alertaQr && !a.anulada);
+  if (qrRevisar.length) alertas.push(['warning', '▦', `${num(qrRevisar.length)} ${qrRevisar.length === 1 ? 'marca' : 'marcas'} con QR para revisar (primera vez con QR o mismo celular que otra persona)`, 'asistencia', 'qr-revisar']);
   if (rapidas.length) alertas.push(['serious', '📷', `${num(rapidas.length)} ${rapidas.length === 1 ? 'persona marcada' : 'personas marcadas'} con asistencia rápida sin identificar (falta RUT y nombre)`, 'asistencia', 'rapidas']);
   const faltan = e.personas.filter(p => p.estado === 'ACTIVO' && p.origen === 'TERRENO' && faltantes(new Set(docsDePersona(p).map(d => d.tipo))).length);
   if (faltan.length) alertas.push(['serious', '📷', `${num(faltan.length)} ${faltan.length === 1 ? 'persona ingresada' : 'personas ingresadas'} en terreno sin fotos obligatorias del carnet`, 'personas', 'faltan']);

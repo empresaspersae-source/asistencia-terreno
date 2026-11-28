@@ -532,3 +532,20 @@ body { transition: background-color .2s, color .2s; }
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .btn-recargar.girando svg { animation: none; } }
 .topbar-acciones { flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------- QR de autoservicio (pantalla del capataz) ---------- */
+.dlg-qr { width: 100%; max-width: 520px; max-height: 100dvh; margin: auto; border: 0; border-radius: var(--radio); padding: 16px; background: var(--superficie); color: var(--tinta); }
+.dlg-qr::backdrop { background: rgba(0,0,0,.6); }
+.qr-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.qr-cab h2 { margin: 0; }
+.qr-cab .nota { margin: 0; }
+.qr-empresa { margin: 8px 0; font-weight: 800; font-size: 1.1rem; }
+.qr-codigo { width: min(82vw, 360px); aspect-ratio: 1; margin: 6px auto; padding: 10px; background: #fff; border-radius: 14px; display: grid; place-items: center; }
+.qr-codigo svg { width: 100%; height: 100%; display: block; }
+.qr-codigo .qr-msg { color: #333; text-align: center; padding: 12px; }
+.qr-estado { text-align: center; color: var(--tinta-suave); font-size: .9rem; margin: 4px 0; }
+.qr-pasos { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; font-size: .92rem; }
+.qr-sub { margin: 12px 0 4px; font-size: 1rem; }
+.qr-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 30dvh; overflow: auto; }
+.qr-lista li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--fondo); }
+.qr-lista .qr-alerta { color: var(--ambar-texto, #8a5a00); font-size: .8rem; }

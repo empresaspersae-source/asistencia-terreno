@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f8a4c">
+  <meta name="robots" content="noindex">
+  <title>Marcar asistencia</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/marcar.css">
+</head>
+<body class="marcar">
+  <main class="mc">
+    <header class="mc-cab">
+      <p class="mc-sub">Asistencia en terreno</p>
+      <h1>Marcar mi asistencia</h1>
+      <p id="mcEmpresa" class="mc-empresa" hidden></p>
+      <p id="mcInfo" class="mc-info"></p>
+    </header>
+
+    <section id="mcCargando" class="mc-caja"><p>Revisando el código QR…</p></section>
+
+    <section id="mcError" class="mc-caja mc-mal" hidden>
+      <p class="mc-icono" aria-hidden="true">⚠️</p>
+      <p id="mcErrorTxt"></p>
+      <button id="mcReintentar" class="btn-grande" type="button" hidden>Reintentar</button>
+    </section>
+
+    <form id="mcForm" class="mc-caja" novalidate hidden>
+      <label class="campo" for="mcRut">Tu RUT</label>
+      <input id="mcRut" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="12.345.678-5" required>
+      <p id="mcRutEstado" class="campo-estado" aria-live="polite"></p>
+      <label class="campo" for="mcDoc">Últimos 4 del <strong>N° de documento</strong> de tu cédula</label>
+      <input id="mcDoc" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="6789" required>
+      <details class="mc-ayuda">
+        <summary>¿Dónde está el N° de documento?</summary>
+        <p>En el <strong>frente de tu cédula</strong>, al lado de «NÚMERO DOCUMENTO» (no es el RUT). Ejemplo: si dice <strong>123.456.789</strong>, escribe <strong>6789</strong>.</p>
+        <p>La primera vez que marcas con QR, esos 4 números quedan registrados para ti; después siempre deben ser los mismos.</p>
+      </details>
+      <p id="mcFormError" class="nuevo-error" role="alert" hidden></p>
+      <button id="mcMarcar" class="btn-grande" type="submit">Marcar mi asistencia</button>
+    </form>
+
+    <section id="mcOk" class="mc-caja mc-bien" hidden aria-live="assertive">
+      <p class="mc-check" aria-hidden="true">✓</p>
+      <p id="mcOkTitulo" class="mc-ok-t"></p>
+      <p id="mcOkNombre" class="mc-ok-n"></p>
+      <p id="mcOkDetalle" class="mc-ok-d"></p>
+    </section>
+  </main>
+  <script type="module" src="js/marcar.js"></script>
+</body>
+</html>

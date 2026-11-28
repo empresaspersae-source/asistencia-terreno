@@ -85,6 +85,8 @@ async function fichaPersona(rutK, empresas) {
 
   return {
     persona: { ...haciaTelefono(p), creadoEn: p.creadoEn || null },
+    // QR de autoservicio: si ya registró su cédula (solo la fecha; el dato nunca se guarda ni se muestra)
+    qr: { cedulaRegistrada: !!p.qrDocHuella, desde: p.qrDocDesde || null, fallosHoy: p.qrFallosDia === new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date()) ? (p.qrFallos || 0) : 0 },
     fusionadas: fusionadas.map(f => haciaTelefono(f)),
     asistencias, historial, documentos,
   };

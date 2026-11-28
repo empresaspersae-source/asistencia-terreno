@@ -97,6 +97,7 @@ const servidor = {
   asistencias: async (emp, d, h) => deTabla(await api(`/v2/asistencias?empresa=${emp}&desde=${d}&hasta=${h}&formato=tabla`)),
   ficha: (rutK) => api(`/v2/personas/${encodeURIComponent(rutK)}/ficha`),
   cambiarEstado: (rutK, estado, motivo) => enviar(`/v2/personas/${encodeURIComponent(rutK)}/estado`, { estado, motivo }),
+  reiniciarQr: (rut) => enviar('/v2/qr/reiniciar', { rut }),
   fusionar: (principal, duplicado, motivo) => enviar('/v2/personas/fusionar', { principal, duplicado, motivo }),
   separar: (duplicado) => enviar('/v2/personas/separar', { duplicado }),
   distintas: (ruts) => enviar('/v2/personas/distintas', { ruts }),
@@ -168,6 +169,7 @@ const local = {
     historial.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
     return { persona: p, fusionadas: todas.slice(1), asistencias, historial, documentos };
   },
+  reiniciarQr: async () => { throw new Error('Solo disponible con el servidor'); },
   cambiarEstado: async (rutK, estado, motivo) => {
     const t = await trabajadorPorRutK(rutK);
     if (!t) throw new Error('Persona no encontrada');
@@ -406,6 +408,7 @@ export function estadoVencimiento(vence, hoy = fechaLocal()) {
   return 'vigente';
 }
 
+export const ALERTAS_QR = { PRIMERA_VEZ: 'Primera vez con QR (cédula registrada ese día)', MISMO_CELULAR: 'Mismo celular que marcó a otra persona' };
 export const METODOS = { MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco', IMPORTADO: 'Sistema anterior', RAPIDA: 'Asistencia rápida (foto)' };
 export const ESTADOS = { ACTIVO: 'Activo', INACTIVO: 'Inactivo', BLOQUEADO: 'Bloqueado', FUSIONADA: 'Fusionada' };
 export const TIPOS_DOC_CONT = { CONTRATO: 'Contrato', F30: 'Certificado F30', F30_1: 'Certificado F30-1', SEGURO: 'Seguro / mutual', OTRO: 'Otro' };

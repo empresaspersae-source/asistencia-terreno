@@ -38,7 +38,7 @@ var nombreWeb = '${prefijo}-web'
 var contenedorDocs = 'documentos-trabajadores'
 // Fase 1 (multiempresa) agrega Empresas, Usuarios, Personas, HistorialPersona, AsistenciasV2 y AsistenciaPersona.
 // Las tablas antiguas se mantienen: la migración solo COPIA, nunca borra.
-var tablas = [ 'Contratistas', 'Trabajadores', 'TrabajadoresRut', 'Asistencias', 'Documentos', 'Empresas', 'Usuarios', 'Personas', 'HistorialPersona', 'AsistenciasV2', 'AsistenciaPersona', 'Auditoria', 'Dispositivos', 'AsistenciasRapidas' ]
+var tablas = [ 'Contratistas', 'Trabajadores', 'TrabajadoresRut', 'Asistencias', 'Documentos', 'Empresas', 'Usuarios', 'Personas', 'HistorialPersona', 'AsistenciasV2', 'AsistenciaPersona', 'Auditoria', 'Dispositivos', 'AsistenciasRapidas', 'QrCelulares' ]
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: nombreStorage

@@ -1,3 +1,29 @@
+# Versión 3.4.0 — QR de autoservicio (Fase 4)
+
+## Cómo se usa
+- **Capataz:** en Asistencia toca **▦ QR**. Aparece el QR de HOY de su empresa (la pantalla queda encendida). Sirve todo el día;
+  mañana el teléfono genera otro (el primero del día necesita señal; después funciona sin señal).
+- **Trabajador:** escanea con la cámara de su celular → se abre "Marcar mi asistencia" → RUT + últimos 4 del **N° de documento**
+  de su cédula → **✓ Presente**. El celular recuerda su RUT para la próxima vez. Necesita internet en su celular.
+- **Primera vez:** esos 4 caracteres quedan registrados (solo una huella cifrada; el dato no se guarda ni se muestra). Después deben coincidir.
+- **5 intentos fallidos** en el día bloquean su autoservicio hasta mañana (el capataz lo marca normal).
+- **Panel:** las marcas llegan como "QR autoservicio" con quién mostró el QR ("QR de Mario"). Quedan con **⚠ revisar** si fue
+  la primera vez con QR o si un mismo celular marcó a más de una persona; el Inicio muestra la alerta.
+  En la ficha de la persona: estado de su cédula para el QR y botón **Reiniciar cédula del QR**.
+
+## Seguridad
+- El QR va firmado (HMAC con una clave derivada de la del almacenamiento, o QR_SECRETO si se define): no se puede inventar, ni cambiar fecha/empresa.
+- Un QR de otro día se rechaza. No se exige ubicación (decisión de Alvaro).
+- Riesgo conocido: alguien que tenga el QR del día y los 4 caracteres de otro podría marcarlo desde lejos. Lo cubren la alerta "mismo celular" y la revisión en el panel.
+
+## Datos nuevos (solo se agregan)
+- Tabla **QrCelulares** (PK día, RK celular_rut). Campos nuevos en Personas: qrDocHuella, qrDocDesde, qrFallos, qrFallosDia. Campo alertaQr en AsistenciasV2.
+
+## Prueba en terreno
+1. Capataz: ▦ QR. 2. Trabajador escanea, marca con RUT + 4 caracteres: ✓. 3. Repetir: "Ya estabas presente".
+4. Con otros 4 caracteres: avisa intentos. 5. El capataz ve la lista de quién marcó (se actualiza sola).
+6. Panel: alerta "marcas con QR para revisar" y "⚠ revisar" en la lista.
+
 # Versión 3.3.0 — Asistencia rápida y cambio de contratista en terreno
 
 ## Qué trae

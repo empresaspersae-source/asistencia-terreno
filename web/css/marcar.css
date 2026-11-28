@@ -1,0 +1,21 @@
+/* Página de autoservicio (el trabajador la abre al escanear el QR del capataz) */
+body.marcar { background: var(--fondo); }
+.mc { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+.mc-cab h1 { margin: 2px 0 6px; font-size: 1.6rem; }
+.mc-sub { margin: 0; color: var(--tinta-suave); font-size: .9rem; }
+.mc-empresa { display: inline-block; margin: 4px 0; padding: 4px 12px; border-radius: 999px; font-weight: 800; letter-spacing: .02em; background: var(--verde-accion); color: #fff; }
+.mc-empresa[hidden] { display: none; }
+.mc-info { margin: 4px 0 0; color: var(--tinta-suave); }
+.mc-caja { margin-top: 16px; padding: 18px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); }
+.mc-caja[hidden] { display: none; }
+.mc-caja input { font-size: 1.3rem; }
+#mcDoc { letter-spacing: .3em; max-width: 9ch; }
+.mc-ayuda { margin: 10px 0; font-size: .92rem; color: var(--tinta-suave); }
+.mc-ayuda summary { cursor: pointer; color: var(--azul); font-weight: 600; }
+.mc-mal { text-align: center; border-color: var(--rojo); }
+.mc-icono { font-size: 2.4rem; margin: 0; }
+.mc-bien { text-align: center; border: 2px solid var(--verde-accion); }
+.mc-check { margin: 0 auto 6px; width: 88px; height: 88px; line-height: 88px; border-radius: 50%; background: var(--verde-accion); color: #fff; font-size: 3rem; font-weight: 800; }
+.mc-ok-t { margin: 0; font-size: 1.5rem; font-weight: 800; color: var(--verde-accion); }
+.mc-ok-n { margin: 6px 0 0; font-size: 1.25rem; font-weight: 700; }
+.mc-ok-d { margin: 6px 0 0; color: var(--tinta-suave); }

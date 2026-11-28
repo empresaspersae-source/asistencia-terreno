@@ -193,6 +193,11 @@ function renderFicha() {
           <button class="btn-grande" type="submit" ${editable ? '' : 'disabled'}>Guardar estado</button>
           ${editable ? '<p class="nota">Bloqueada: el teléfono la muestra pero no deja marcarla. Inactiva: no aparece al buscar.</p>' : `<p class="nota">${SIN_SESION}</p>`}
         </form>`}
+        <h3>QR de autoservicio</h3>
+        ${v.ficha.qr ? `<p class="nota">${v.ficha.qr.cedulaRegistrada ? `✓ Cédula registrada${v.ficha.qr.desde ? ` desde el ${new Date(v.ficha.qr.desde).toLocaleDateString('es-CL')}` : ''}: al marcar con QR debe escribir esos mismos 4 caracteres.`
+          : 'Aún no marca con QR: la primera vez que lo haga quedará registrada su cédula.'}${v.ficha.qr.fallosHoy ? ` <strong class="txt-error">${v.ficha.qr.fallosHoy} ${v.ficha.qr.fallosHoy === 1 ? 'intento fallido' : 'intentos fallidos'} hoy${v.ficha.qr.fallosHoy >= 5 ? ' (bloqueado hasta mañana)' : ''}.</strong>` : ''}</p>
+        ${v.ficha.qr.cedulaRegistrada || v.ficha.qr.fallosHoy ? `<button type="button" class="btn-sec" data-qr-reiniciar ${editable ? '' : 'disabled'}>Reiniciar cédula del QR</button>
+          <p class="nota">Úsalo si la registró mal o cambió de cédula: la próxima vez que marque se registra de nuevo (y se quitan los intentos fallidos).</p>` : ''}` : '<p class="nota">—</p>'}
         <h3>Historial de cambios</h3>
         ${historial.length ? `<ul class="f-hist">${historial.map(h => `<li><span class="f-hist-f">${new Date(h.fecha).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}</span>
           <span>${histTexto(h)}${h.motivo ? ` <em>— ${escapeHtml(h.motivo)}</em>` : ''}${h.porNombre ? ` <span class="nota">(${escapeHtml(h.porNombre)})</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="nota">Sin cambios registrados.</p>'}
@@ -211,6 +216,12 @@ function renderFicha() {
 }
 
 async function onFicha(ev) {
+  if (ev.target.closest('[data-qr-reiniciar]')) {
+    if (!exigirEdicion()) return;
+    if (!confirm(`¿Reiniciar la cédula del QR de ${v.ficha.persona.nombre}? La próxima vez que marque con QR se registrará de nuevo.`)) return;
+    try { await fuente.reiniciarQr(v.ficha.persona.rut); aviso('Cédula del QR reiniciada.'); await refrescar(); } catch (err) { aviso(err.message, 'error'); }
+    return;
+  }
   const sep = ev.target.closest('[data-separar]');
   if (sep) {
     if (!exigirEdicion()) return;

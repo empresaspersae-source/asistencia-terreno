@@ -1,7 +1,9 @@
 // app.js — Interfaz: conecta la UI con los módulos de datos, asistencia, búsqueda y sincronización.
+import { CONFIG } from './config.js';
 import { openDB, getMeta, setMeta, solicitarAlmacenamientoPersistente, resumenDocumentos } from './db.js';
 import { crearRapida, pendientesDeIdentificar, identificarRapida, descargarRapidas } from './rapidas.js';
 import { iniciarInstalacion } from './instalar.js';
+import qrcode from './vendor/qrcode.js';
 import { TIPOS_DOCUMENTO, procesarFoto, crearRegistroDocumento, guardarDocumento, documentosDe, eliminarDocumentoPendiente, faltantes, rutDesdeFoto, nombreTipo } from './documentos.js';
 import { pasarAsistencia, asistenciasDelDia, presenteEnOtrasEmpresas, obtenerHistorial, filtrarHistorial, generarCSV, SYNC } from './attendance.js';
 import { listarEmpresas, obtenerEmpresaActiva, fijarEmpresaActiva, empresasDe, habilitadoEn, colorTexto, EMPRESA_POR_DEFECTO } from './empresas.js';
@@ -94,6 +96,12 @@ async function init() {
   });
   $('cerrarInstalar').addEventListener('click', () => $('dlgInstalar').close());
   $('btnRecargar').addEventListener('click', recargarApp);
+  $('btnQr').addEventListener('click', abrirQr);
+  $('qrCerrar').addEventListener('click', () => $('dlgQr').close());
+  $('dlgQr').addEventListener('close', cerrarQr);
+  document.addEventListener('visibilitychange', async () => { // al volver a la app, la pantalla se apaga sola de nuevo si no se pide
+    if (document.visibilityState === 'visible' && $('dlgQr').open && !qrWake) { try { qrWake = await navigator.wakeLock?.request('screen'); } catch { /* */ } }
+  });
   renderTodo();
   iniciarMonitorConexion(onConexion);
   await actualizarPendientes();
@@ -1795,6 +1803,56 @@ function configurarFichaPersona() {
   $('perGuardar').addEventListener('click', guardarFichaPersona);
   $('perDocs').addEventListener('click', () => { $('dlgPersona').close(); abrirDocumentos(estado.personaFicha); });
   $('perCerrar').addEventListener('click', () => $('dlgPersona').close());
+}
+
+/* ---------- QR de autoservicio: el capataz muestra el QR del día; cada trabajador marca desde su celular ---------- */
+let qrIntervalo = null, qrWake = null;
+async function tokenQrDeHoy() {
+  const u = estado.usuarioActual, emp = estado.empresaActiva;
+  const clave = `qr.${emp.id}.${estado.fechaHoy}.${u.id}`;
+  const guardado = await getMeta(clave).catch(() => null);
+  if (guardado) return guardado; // ya se pidió hoy: sirve sin señal
+  if (!navigator.onLine || !backendConfigurado()) throw new Error('Para el primer QR del día se necesita señal. Después funciona sin señal.');
+  const r = await fetch(`${CONFIG.apiBase}/v2/qr/token`, { method: 'POST', credentials: 'include', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ empresaId: emp.id, capatazId: u.id, capatazNombre: u.nombre }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.motivo || `Error ${r.status}`);
+  if (d.fecha !== estado.fechaHoy) throw new Error('La fecha del teléfono no coincide con la de hoy: revisa la hora del teléfono.');
+  await setMeta(clave, d.token);
+  return d.token;
+}
+
+async function abrirQr() {
+  if (!estado.usuarioActual) { mostrarPantallaSesion('sin-sesion'); return; }
+  const emp = estado.empresaActiva;
+  $('qrEmpresa').textContent = `${emp.nombre} · ${fechaLarga(new Date(`${estado.fechaHoy}T12:00:00`))}`;
+  $('qrCodigo').innerHTML = '<p class="qr-msg">Generando el QR de hoy…</p>';
+  $('qrEstado').textContent = '';
+  $('dlgQr').showModal();
+  try {
+    const token = await tokenQrDeHoy();
+    const url = `${new URL('./marcar.html', location.href).href}#t=${token}`;
+    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    $('qrCodigo').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    $('qrCodigo').dataset.url = url;
+    $('qrEstado').textContent = navigator.onLine ? 'Mantén la pantalla encendida mientras marcan.' : 'Sin señal en este teléfono: el QR sirve igual (los trabajadores usan su internet).';
+  } catch (e) { $('qrCodigo').innerHTML = `<p class="qr-msg">${escapeHtml(e.message)}</p>`; }
+  try { qrWake = await navigator.wakeLock?.request('screen'); } catch { qrWake = null; }
+  renderMarcasQr();
+  clearInterval(qrIntervalo);
+  qrIntervalo = setInterval(async () => { await refrescarMarcasRemotas(); renderMarcasQr(); }, 15000);
+}
+
+function renderMarcasQr() {
+  const l = [...estado.asistenciasHoy.values()].filter(a => a.metodo === 'QR').sort((a, b) => String(b.hora).localeCompare(String(a.hora)));
+  $('qrCuenta').textContent = l.length;
+  $('qrLista').innerHTML = l.slice(0, 50).map(a => `<li><span>${escapeHtml(a.nombre)}</span><span>${escapeHtml(String(a.hora).slice(0, 5))}</span></li>`).join('')
+    || '<li class="nota">Todavía nadie.</li>';
+}
+
+function cerrarQr() {
+  clearInterval(qrIntervalo); qrIntervalo = null;
+  qrWake?.release?.().catch(() => {}); qrWake = null;
 }
 
 /* ---------- Recargar: primero envía lo pendiente y busca versión nueva; los datos del teléfono no se pierden ---------- */
