@@ -142,6 +142,53 @@ async function anularAsistencia({ empresaId, fecha, rutK, motivo } = {}, perfil)
   return { ok: true };
 }
 
+/**
+ * Corrige el contratista de marcas ya hechas (solo panel, con sesión y motivo).
+ * La marca conserva hora, método y quién la registró; solo cambia el contratista. La PRIMERA vez se guarda el contratista
+ * original en la propia fila (contratistaOriginal*) y cada corrección queda en la Auditoría con el valor anterior y el nuevo.
+ * @param {{ marcas: [{empresaId, fecha, rutK}], contratistaId, motivo }} datos
+ * @param {(empresaId) => boolean} permitido  ¿el usuario puede modificar esa empresa?
+ * @returns {{ corregidas, sinCambio, errores: [{empresaId, fecha, rutK, motivo}] }}
+ */
+async function corregirContratista({ marcas, contratistaId, motivo } = {}, perfil, permitido = () => true) {
+  const m = texto(motivo || '', 300);
+  if (!m) return { status: 400, motivo: 'Indica el motivo de la corrección' };
+  if (!Array.isArray(marcas) || !marcas.length) return { status: 400, motivo: 'Elige al menos una marca' };
+  if (marcas.length > 500) return { status: 400, motivo: 'Máximo 500 marcas por corrección' };
+  if (!idValido(contratistaId || '')) return { status: 400, motivo: 'Elige el contratista correcto' };
+  const c = await leer(await tabla(NOMBRES.CONT), 'C', contratistaId);
+  if (!c) return { status: 400, motivo: 'El contratista no existe' };
+  const nuevo = texto(c.nombre, 200) || contratistaId;
+  const t = await tabla(NOMBRES.ASIS2), ti = await tabla(NOMBRES.APER);
+  const por = quien(perfil), ahora = new Date().toISOString();
+  const res = { corregidas: 0, sinCambio: 0, errores: [] }, eventos = [];
+  const vistas = new Set();
+  for (const x of marcas) {
+    const { empresaId, fecha, rutK } = x || {};
+    const err = (motivoErr) => res.errores.push({ empresaId, fecha, rutK, motivo: motivoErr });
+    if (!FECHA.test(fecha || '') || !/^[0-9]{1,9}[0-9K]$/.test(rutK || '') || typeof empresaId !== 'string') { err('Datos inválidos'); continue; }
+    const clave = `${empresaId}|${fecha}|${rutK}`;
+    if (vistas.has(clave)) continue; vistas.add(clave);
+    if (!permitido(empresaId)) { err('Sin acceso a esa empresa'); continue; }
+    const pk = pkMes(empresaId, fecha), rk = rkDia(fecha, rutK);
+    const a = await leer(t, pk, rk);
+    if (!a) { err('No hay asistencia activa de esa persona ese día (¿anulada?)'); continue; }
+    if ((a.contratistaId || '') === contratistaId) { res.sinCambio++; continue; }
+    const cambios = { partitionKey: pk, rowKey: rk, contratistaId, contratista: nuevo,
+      contratistaCorregidoEn: ahora, contratistaCorregidoPorId: por.id, contratistaCorregidoPorNombre: por.nombre, contratistaMotivo: m };
+    if (!a.contratistaCorregidoEn) Object.assign(cambios, { contratistaOriginalId: a.contratistaId || '', contratistaOriginal: a.contratista || '' });
+    try { await t.updateEntity(cambios, 'Merge', { etag: a.etag }); }
+    catch (e) { if (e.statusCode === 412 || e.statusCode === 404) { err('La marca cambió mientras se corregía; vuelve a intentarlo'); continue; } throw e; }
+    await ti.updateEntity({ partitionKey: rutK, rowKey: `${fecha}_${empresaId}`, contratista: nuevo }, 'Merge').catch(e => { if (e.statusCode !== 404) throw e; });
+    res.corregidas++;
+    eventos.push({ tipo: 'ASISTENCIA_CONTRATISTA', usuario: por, empresaId, entidad: 'ASISTENCIA', entidadId: a.asistenciaId, rut: rutK, origen: 'panel',
+      resumen: `${a.nombre} (${a.rut}) ${fecha} ${String(a.hora).slice(0, 5)}: contratista ${a.contratista || 'sin contratista'} → ${nuevo}. Motivo: ${m}`,
+      antes: { contratistaId: a.contratistaId || '', contratista: a.contratista || '' }, despues: { contratistaId, contratista: nuevo, motivo: m } });
+  }
+  await auditar(eventos);
+  return res;
+}
+
 /** Meses (AAAA-MM) entre dos fechas. */
 function meses(desde, hasta) {
   const out = [];
@@ -166,13 +213,16 @@ async function consultarAsistencias(empresas, desde, hasta) {
     anuladaMotivo: a.anuladaMotivo || null, anuladaPorNombre: a.anuladaPorNombre || null, anuladaEn: a.anuladaEn || null,
     registradoPorId: a.registradoPorId, registradoPorNombre: a.registradoPorNombre, registradoPorEmail: a.registradoPorEmail || null,
     dispositivoId: a.dispositivoId || null, creadoSinConexion: !!a.creadoSinConexion, recibidoEnUtc: a.recibidoEnUtc, alertaQr: a.alertaQr || null,
+    contratistaOriginal: a.contratistaCorregidoEn ? (a.contratistaOriginal || '') : null, contratistaCorregidoEn: a.contratistaCorregidoEn || null,
+    contratistaCorregidoPorNombre: a.contratistaCorregidoPorNombre || null, contratistaMotivo: a.contratistaMotivo || null,
   })).sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora));
 }
 
 /** Formato compacto para rangos largos (dashboard, consultas): columnas + filas, ~60% menos datos. */
 const COLUMNAS = ['id', 'empresaId', 'fecha', 'hora', 'timestamp', 'trabajadorId', 'rut', 'nombre', 'contratistaId', 'contratista',
   'metodo', 'registradoPorNombre', 'registradoPorEmail', 'dispositivoId', 'creadoSinConexion', 'recibidoEnUtc',
-  'anulada', 'anuladaMotivo', 'anuladaPorNombre', 'anuladaEn', 'alertaQr'];
+  'anulada', 'anuladaMotivo', 'anuladaPorNombre', 'anuladaEn', 'alertaQr',
+  'contratistaOriginal', 'contratistaCorregidoEn', 'contratistaCorregidoPorNombre', 'contratistaMotivo'];
 const aTabla = (lista) => ({ columnas: COLUMNAS, filas: lista.map(a => COLUMNAS.map(c => a[c] ?? null)) });
 
-module.exports = { aTabla, COLUMNAS, validarAsistencia, recibirAsistencias, anularAsistencia, consultarAsistencias, entidad, guardarUna, pkMes, rkDia, meses, METODOS };
+module.exports = { aTabla, COLUMNAS, validarAsistencia, recibirAsistencias, anularAsistencia, corregirContratista, consultarAsistencias, entidad, guardarUna, pkMes, rkDia, meses, METODOS };

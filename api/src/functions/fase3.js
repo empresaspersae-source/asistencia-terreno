@@ -2,13 +2,14 @@
 //   GET  /api/v2/auditoria?desde&hasta&tipo&usuario&texto&empresa   bitácora (sesión @monfrut.cl)
 //   POST /api/v2/eventos/lote          { eventos: [...] }   eventos del teléfono (inicio/cierre de sesión, cambio de empresa, errores)
 //   POST /api/v2/asistencias/anular    { empresaId, fecha, rutK, motivo }   (sesión; nunca borra: archiva con motivo)
+//   POST /api/v2/asistencias/contratista { marcas: [{empresaId, fecha, rutK}], contratistaId, motivo }   corrige el contratista (sesión)
 //   POST /api/v2/dispositivos/estado   estado de un teléfono (pendientes, almacenamiento, último envío)
 //   GET  /api/v2/dispositivos          teléfonos y su último estado (sesión)
 //   GET  /api/v2/salud                 uso del almacenamiento y proyección (sesión)
 const { app } = require('@azure/functions');
 const { obtenerPerfil, puedeEscribir, prohibido, esAdmin } = require('../lib/perfil');
 const { auditar, consultar, quien, TIPOS, TIPOS_TELEFONO } = require('../lib/auditoria');
-const { anularAsistencia } = require('../lib/asistencias');
+const { anularAsistencia, corregirContratista } = require('../lib/asistencias');
 const { reportarDispositivo, listarDispositivos, calcularSalud } = require('../lib/salud');
 const { FECHA, UUID, texto, idValido } = require('../lib/validar');
 
@@ -65,6 +66,13 @@ async function anular(request) {
   return responder(await anularAsistencia(body, r.perfil));
 }
 
+async function corregirContratistaMarcas(request) {
+  const r = await obtenerPerfil(request, { estricto: true }); if (r.error) return r.error;
+  if (!puedeEscribir(r.perfil)) return prohibido('Tu rol es solo de consulta');
+  const body = await request.json().catch(() => ({}));
+  return responder(await corregirContratista(body, r.perfil, (emp) => esAdmin(r.perfil) || r.perfil.empresas.includes(emp)));
+}
+
 async function estadoDispositivo(request) {
   const { perfil, error } = await obtenerPerfil(request); if (error) return error;
   return responder(await reportarDispositivo(await request.json().catch(() => ({})), perfil));
@@ -85,8 +93,9 @@ const h = (name, route, methods, fn) => app.http(name, { route, methods, authLev
 h('v2Auditoria', 'v2/auditoria', ['GET'], verAuditoria);
 h('v2EventosLote', 'v2/eventos/lote', ['POST'], recibirEventos);
 h('v2AsistenciaAnular', 'v2/asistencias/anular', ['POST'], anular);
+h('v2AsistenciaContratista', 'v2/asistencias/contratista', ['POST'], corregirContratistaMarcas);
 h('v2DispositivoEstado', 'v2/dispositivos/estado', ['POST'], estadoDispositivo);
 h('v2Dispositivos', 'v2/dispositivos', ['GET'], verDispositivos);
 h('v2Salud', 'v2/salud', ['GET'], verSalud);
 
-module.exports = { verAuditoria, recibirEventos, anular, estadoDispositivo, verDispositivos, verSalud };
+module.exports = { verAuditoria, recibirEventos, anular, corregirContratistaMarcas, estadoDispositivo, verDispositivos, verSalud };

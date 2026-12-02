@@ -98,6 +98,9 @@
       <p id="aDobles" class="f-aviso" hidden>Mostrando solo personas marcadas en dos empresas el mismo día. <button id="aQuitarDobles" type="button" class="link">Quitar filtro</button></p>
       <div id="aRapidas" class="f-aviso info p-rapidas-aviso" hidden></div>
       <p id="aResumen" class="p-resumen" aria-live="polite"></p>
+      <div id="aSelBarra" class="f-aviso info p-sel-barra" hidden><span id="aSelInfo"></span>
+        <button id="aSelCorregir" class="btn-sec" type="button">Corregir contratista…</button>
+        <button id="aSelLimpiar" class="link" type="button">Quitar selección</button></div>
       <div class="p-tabs" role="tablist" aria-label="Vista">
         <button role="tab" type="button" data-avista="lista" aria-selected="true">Lista detallada</button>
         <button role="tab" type="button" data-avista="contratista" aria-selected="false">Por contratista</button>
@@ -106,7 +109,7 @@
       </div>
       <div id="av-lista" class="a-vista">
         <div class="p-tabla-wrap"><table class="p-tabla">
-          <thead><tr><th id="aThEmpresa" hidden>Empresa</th><th>Fecha</th><th>Hora</th><th>Nombre</th><th>RUT</th><th>Contratista (ese día)</th><th>Método</th><th>Registrado por</th><th></th></tr></thead>
+          <thead><tr><th id="aThSel" class="p-sel" hidden><input id="aSelTodas" type="checkbox" aria-label="Seleccionar todas las marcas visibles"></th><th id="aThEmpresa" hidden>Empresa</th><th>Fecha</th><th>Hora</th><th>Nombre</th><th>RUT</th><th>Contratista (ese día)</th><th>Método</th><th>Registrado por</th><th></th></tr></thead>
           <tbody id="aTabla"></tbody></table></div>
         <button id="aMas" class="btn-sec p-mas" type="button" hidden></button>
       </div>
@@ -252,6 +255,14 @@
     <p class="p-nota">Personas marcadas con <strong>asistencia rápida</strong> (foto y contratista). Ya cuentan como presentes. Al identificarlas se crea su asistencia normal con la hora de la foto.</p>
     <div id="rCuerpo"></div>
   </dialog>
+  <dialog id="dlgCorregir" class="p-dlg"><form id="fCorregir" class="f-corregir">
+    <h2>Corregir contratista</h2>
+    <p id="cResumen" class="nota"></p>
+    <label>Contratista correcto <select name="contratista" required></select></label>
+    <label>Motivo <input name="motivo" maxlength="300" required placeholder="Ej: pasaron con el contratista equivocado"></label>
+    <p class="nota">Solo cambia el contratista: la hora, el método y quién marcó se mantienen. El contratista original queda guardado y el cambio queda en la Auditoría.</p>
+    <div class="f-botones"><button class="btn-sec" type="button" data-cerrar>Cancelar</button><button class="btn-sec btn-ok" type="submit">Guardar corrección</button></div>
+  </form></dialog>
   <dialog id="dlgDetalle" class="p-dlg"><div id="detalle"></div><button class="btn-sec" type="button" data-cerrar>Cerrar</button></dialog>
   <dialog id="dlgDocs" class="p-dlg p-dlg-ancho"><div id="docs"></div></dialog>
   <div id="reporte" class="reporte" aria-hidden="true"></div>

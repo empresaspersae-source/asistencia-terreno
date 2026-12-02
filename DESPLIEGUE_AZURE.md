@@ -1,3 +1,19 @@
+# Versión 3.4.1 — Corregir el contratista de marcas ya hechas (2 de diciembre de 2026)
+
+## Cómo se usa
+- Panel → Asistencia → Lista detallada (con sesión @monfrut.cl).
+- Una marca: «Detalle» → «Corregir contratista…».
+- Varias: marcar las casillas de la izquierda (o la del encabezado para todas las visibles) → «Corregir contratista…».
+- Elegir el contratista correcto y escribir el motivo → «Guardar corrección».
+
+## Qué cambia y qué no
+- Solo cambia el contratista de la marca. Hora, método, quién marcó y dispositivo se mantienen.
+- La primera vez se guarda el contratista original en la misma fila (`contratistaOriginalId`, `contratistaOriginal`) y nunca se pisa en correcciones siguientes.
+- Cada marca corregida deja un evento `ASISTENCIA_CONTRATISTA` en la Auditoría con antes, después, motivo y quién.
+- La lista muestra «✎ corregido» (con el original al pasar el mouse), el detalle muestra el original y la exportación a Excel agrega la columna «Contratista original».
+- También se actualiza el índice `AsistenciaPersona` (ficha 360). Un reenvío del teléfono no deshace la corrección. Las anuladas no se corrigen.
+- API: `POST /api/v2/asistencias/contratista { marcas: [{empresaId, fecha, rutK}], contratistaId, motivo }` (máx. 500 marcas; exige sesión y rol con escritura).
+
 # Versión 3.4.0 — QR de autoservicio (Fase 4)
 
 ## Cómo se usa

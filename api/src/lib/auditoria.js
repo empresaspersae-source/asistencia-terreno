@@ -13,6 +13,7 @@ const TIPOS = {
   ASISTENCIA_REGISTRADA: 'Asistencia registrada',
   ASISTENCIA_RECHAZADA: 'Asistencia rechazada',
   ASISTENCIA_ANULADA: 'Asistencia anulada',
+  ASISTENCIA_CONTRATISTA: 'Contratista de marca corregido',
   SINCRONIZACION: 'Sincronización',
   ERROR_SINCRONIZACION: 'Error de sincronización',
   PERSONA_CREADA: 'Persona creada',

@@ -114,6 +114,7 @@ const servidor = {
   // Fase 3
   auditoria: (q) => api(`/v2/auditoria?${new URLSearchParams(q)}`),
   anular: (datos) => enviar('/v2/asistencias/anular', datos),
+  corregirContratista: (datos) => enviar('/v2/asistencias/contratista', datos),
   dispositivos: () => api('/v2/dispositivos'),
   salud: (recalcular) => api(`/v2/salud${recalcular ? '?recalcular=1' : ''}`),
   eventoPanel: (ev) => enviar('/v2/eventos/lote', { eventos: [ev] }),
@@ -280,6 +281,22 @@ const local = {
     await marcarAsistenciaAnulada(a.id, { motivo, porNombre: 'Vista previa', en: ahora() });
     return { ok: true };
   },
+  corregirContratista: async ({ marcas, contratistaId, motivo }) => {
+    if (!motivo) throw new Error('Indica el motivo de la corrección');
+    const c = await get(STORES.CONT, contratistaId);
+    if (!c) throw new Error('El contratista no existe');
+    const todas = await getAll(STORES.ASIS);
+    const res = { corregidas: 0, sinCambio: 0, errores: [] };
+    for (const m of marcas) {
+      const a = todas.find(x => (x.empresaId || EMPRESA_POR_DEFECTO) === m.empresaId && x.fecha === m.fecha && rutClave(x.rut) === m.rutK && !x.anulada);
+      if (!a) { res.errores.push({ ...m, motivo: 'No hay asistencia activa' }); continue; }
+      if (a.contratistaId === contratistaId) { res.sinCambio++; continue; }
+      if (!a.contratistaCorregidoEn) a.contratistaOriginal = a.contratista || '';
+      Object.assign(a, { contratistaId, contratista: c.nombre, contratistaCorregidoEn: ahora(), contratistaCorregidoPorNombre: 'Vista previa', contratistaMotivo: motivo });
+      await put(STORES.ASIS, a); res.corregidas++;
+    }
+    return res;
+  },
   dispositivos: async () => {
     const est = await navigator.storage?.estimate?.().catch(() => null);
     const pend = (await getAll(STORES.ASIS)).filter(a => a.syncStatus !== 'SYNCED');
@@ -336,7 +353,7 @@ const local = {
 /** Etiquetas de la bitácora (las mismas que entrega el servidor). */
 export const TIPOS_AUDITORIA = {
   ASISTENCIA_REGISTRADA: 'Asistencia registrada', ASISTENCIA_RECHAZADA: 'Asistencia rechazada', ASISTENCIA_ANULADA: 'Asistencia anulada',
-  SINCRONIZACION: 'Sincronización', ERROR_SINCRONIZACION: 'Error de sincronización', PERSONA_CREADA: 'Persona creada', PERSONA_MODIFICADA: 'Persona modificada',
+  ASISTENCIA_CONTRATISTA: 'Contratista de marca corregido', SINCRONIZACION: 'Sincronización', ERROR_SINCRONIZACION: 'Error de sincronización', PERSONA_CREADA: 'Persona creada', PERSONA_MODIFICADA: 'Persona modificada',
   PERSONA_ESTADO: 'Cambio de estado', PERSONA_FUSION: 'Fusión de personas', PERSONA_SEPARACION: 'Fusión deshecha', PERSONA_DISTINTAS: 'Marcadas como distintas',
   CONTRATISTA_CREADO: 'Contratista creado', CONTRATISTA_MODIFICADO: 'Contratista modificado', DOCUMENTO_SUBIDO: 'Documento subido',
   DOCUMENTO_VENCIMIENTO: 'Vencimiento de documento', INICIO_SESION: 'Inicio de sesión (teléfono)', CIERRE_SESION: 'Cierre de sesión (teléfono)',

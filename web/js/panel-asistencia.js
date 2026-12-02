@@ -7,7 +7,8 @@ import {
 import { descargarXlsx, descargarCsv } from './xlsx.js';
 import { renderAvisoRapidas, abrirRapidas } from './panel-rapidas.js';
 
-const v = { vista: 'lista', lista: [], filtradas: [], limite: PASO, limiteP: PASO, soloDobles: false };
+const v = { vista: 'lista', lista: [], filtradas: [], limite: PASO, limiteP: PASO, soloDobles: false, sel: new Set(), corregir: [] };
+const claveMarca = (a) => `${a.empresaId}|${a.fecha}|${a.rutK}`;
 const MAX_MATRIZ = 31;
 
 export function iniciarAsistencia() {
@@ -23,6 +24,19 @@ export function iniciarAsistencia() {
   $('aPersona').addEventListener('input', () => { reiniciarLimites(); render(); });
   $('aAnuladas').addEventListener('change', () => { reiniciarLimites(); render(); });
   $('dlgDetalle').addEventListener('submit', onAnular);
+  $('fCorregir').addEventListener('submit', onCorregir);
+  $('aSelCorregir').addEventListener('click', () => abrirCorregir(v.lista.filter(a => !a.anulada && v.sel.has(claveMarca(a)))));
+  $('aSelLimpiar').addEventListener('click', () => { v.sel.clear(); renderLista(); });
+  $('aSelTodas').addEventListener('change', (ev) => {
+    v.filtradas.slice(0, v.limite).filter(a => !a.anulada).forEach(a => ev.target.checked ? v.sel.add(claveMarca(a)) : v.sel.delete(claveMarca(a)));
+    renderLista();
+  });
+  $('aTabla').addEventListener('change', (ev) => {
+    const c = ev.target.closest('[data-asel]'); if (!c) return;
+    const a = v.filtradas[Number(c.dataset.asel)]; if (!a) return;
+    c.checked ? v.sel.add(claveMarca(a)) : v.sel.delete(claveMarca(a));
+    renderSeleccion();
+  });
   $('aQuitarDobles').addEventListener('click', () => { v.soloDobles = false; render(); });
   document.querySelectorAll('[data-avista]').forEach(b => b.addEventListener('click', () => {
     v.vista = b.dataset.avista;
@@ -37,6 +51,8 @@ export function iniciarAsistencia() {
   document.addEventListener('click', (ev) => {
     const d = ev.target.closest('[data-adet]'); if (d) verDetalle(Number(d.dataset.adet));
     const c = ev.target.closest('[data-acont]'); if (c) nav.abrirContratista(c.dataset.acont);
+    const k = ev.target.closest('[data-acorregir]');
+    if (k) { const a = v.filtradas[Number(k.dataset.acorregir)]; $('dlgDetalle').close(); if (a) abrirCorregir([a]); }
   });
 }
 
@@ -65,6 +81,8 @@ export async function cargar() {
   $('aResumen').textContent = 'Cargando…';
   try { v.lista = await asistencias(d, h, { incluirAnuladas: true }); }
   catch (err) { $('aResumen').textContent = `No se pudo cargar la asistencia: ${err.message}`; v.lista = []; }
+  const vigentes = new Set(v.lista.filter(a => !a.anulada).map(claveMarca));
+  for (const k of v.sel) if (!vigentes.has(k)) v.sel.delete(k);
   llenarSelectContratistasConDatos($('aCont'), v.lista); // solo los que tienen datos en estas fechas
   // usuarios que marcaron en el rango
   const sel = $('aUsuario'), actual = sel.value;
@@ -106,18 +124,72 @@ function render() {
 const diasHombre = (l) => new Set(l.filter(a => !a.anulada).map(a => `${a.empresaId}|${a.fecha}|${a.rutK}`)).size;
 
 function renderLista() {
-  const todas = e.empresa === TODAS;
+  const todas = e.empresa === TODAS, sel = !!e.puedeEditar;
   const l = v.filtradas.slice(0, v.limite);
-  $('aThEmpresa').hidden = !todas;
+  $('aThEmpresa').hidden = !todas; $('aThSel').hidden = !sel;
   $('aTabla').innerHTML = l.length ? l.map((a, i) => `<tr class="${a.anulada ? 'anulada-fila' : ''}">
+    ${sel ? `<td class="p-sel">${a.anulada ? '' : `<input type="checkbox" data-asel="${i}" ${v.sel.has(claveMarca(a)) ? 'checked' : ''} aria-label="Seleccionar ${escapeHtml(a.nombre)} ${escapeHtml(a.fecha)}">`}</td>` : ''}
     ${todas ? `<td><span class="badge-empresa" style="--c:${escapeHtml(colorEmpresa(a.empresaId))}">${escapeHtml(nombreEmpresa(a.empresaId))}</span></td>` : ''}
     <td>${diaSemana(a.fecha)} ${escapeHtml(formatearFecha(a.fecha))}</td><td class="num">${escapeHtml(a.hora.slice(0, 5))}</td>
-    <td>${escapeHtml(a.nombre)}</td><td class="num">${escapeHtml(a.rut)}</td><td>${escapeHtml(a.contratista || '—')}</td>
+    <td>${escapeHtml(a.nombre)}</td><td class="num">${escapeHtml(a.rut)}</td><td>${escapeHtml(a.contratista || '—')}${a.contratistaCorregidoEn ? ` <span class="chip-corregido" title="${escapeHtml(`Corregido. Original: ${a.contratistaOriginal || 'sin contratista'}. Motivo: ${a.contratistaMotivo || ''}`)}">✎ corregido</span>` : ''}</td>
     <td>${a.anulada ? '<span class="chip-estado bloqueado">Anulada</span>' : escapeHtml(METODOS[a.metodo] || a.metodo)}${a.alertaQr && !a.anulada ? ` <span class="chip-falta" title="${escapeHtml(a.alertaQr.split('|').map(x => ALERTAS_QR[x] || x).join(' · '))}">⚠ revisar</span>` : ''}</td><td>${escapeHtml(a.registradoPorNombre || '')}</td>
     <td><button type="button" class="link" data-adet="${i}">Detalle</button></td></tr>`).join('')
-    : `<tr><td colspan="${todas ? 9 : 8}" class="p-vacio">Sin registros.</td></tr>`;
+    : `<tr><td colspan="${8 + (todas ? 1 : 0) + (sel ? 1 : 0)}" class="p-vacio">Sin registros.</td></tr>`;
   const resto = v.filtradas.length - l.length;
   $('aMas').hidden = resto <= 0; $('aMas').textContent = `Ver ${Math.min(PASO, resto)} más (quedan ${num(resto)})`;
+  renderSeleccion();
+}
+
+function renderSeleccion() {
+  const n = v.lista.filter(a => !a.anulada && v.sel.has(claveMarca(a))).length;
+  $('aSelBarra').hidden = !n || !e.puedeEditar;
+  $('aSelInfo').textContent = `${num(n)} ${n === 1 ? 'marca seleccionada' : 'marcas seleccionadas'}`;
+  const visibles = v.filtradas.slice(0, v.limite).filter(a => !a.anulada);
+  const marcadas = visibles.filter(a => v.sel.has(claveMarca(a))).length;
+  $('aSelTodas').checked = !!visibles.length && marcadas === visibles.length;
+  $('aSelTodas').indeterminate = marcadas > 0 && marcadas < visibles.length;
+}
+
+/** Corregir el contratista de una o varias marcas ya hechas (con motivo; queda en la Auditoría). */
+function abrirCorregir(marcas) {
+  if (!exigirEdicion()) return;
+  if (!marcas.length) { aviso('Elige al menos una marca.', 'error'); return; }
+  v.corregir = marcas;
+  const f = $('fCorregir');
+  const actuales = [...new Set(marcas.map(a => a.contratistaId || ''))];
+  const lista = [...e.contratistas.values()].sort((a, b) => (b.activo !== false) - (a.activo !== false) || a.nombre.localeCompare(b.nombre, 'es'));
+  f.contratista.innerHTML = '<option value="">Elige el contratista…</option>' + lista.map(c =>
+    `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}${c.activo === false ? ' (inactivo)' : ''}</option>`).join('');
+  f.motivo.value = '';
+  const personas = new Set(marcas.map(a => a.rutK)).size, dias = [...new Set(marcas.map(a => a.fecha))].sort();
+  $('cResumen').textContent = marcas.length === 1
+    ? `${marcas[0].nombre} (${marcas[0].rut}), ${formatearFecha(marcas[0].fecha)} ${marcas[0].hora.slice(0, 5)}. Contratista actual: ${marcas[0].contratista || 'sin contratista'}.`
+    : `${num(marcas.length)} marcas de ${num(personas)} ${personas === 1 ? 'persona' : 'personas'} (${formatearFecha(dias[0])}${dias.length > 1 ? ` al ${formatearFecha(dias[dias.length - 1])}` : ''}). ` +
+      (actuales.length === 1 ? `Contratista actual: ${marcas[0].contratista || 'sin contratista'}.` : `Tienen ${actuales.length} contratistas distintos.`);
+  $('dlgCorregir').showModal();
+  setTimeout(() => f.contratista.focus(), 50);
+}
+
+async function onCorregir(ev) {
+  ev.preventDefault();
+  if (!exigirEdicion()) return;
+  const f = ev.target, contratistaId = f.contratista.value, motivo = f.motivo.value.trim();
+  if (!contratistaId || !motivo || !v.corregir.length) return;
+  const nombre = nombreContratista(contratistaId);
+  if (!confirm(`¿Cambiar a «${nombre}» el contratista de ${v.corregir.length === 1 ? 'esta marca' : `${v.corregir.length} marcas`}?\nQueda registrado en la Auditoría con el contratista anterior, el motivo y quién lo cambió.`)) return;
+  const boton = f.querySelector('[type=submit]'); boton.disabled = true;
+  try {
+    const r = await fuente.corregirContratista({ contratistaId, motivo, marcas: v.corregir.map(a => ({ empresaId: a.empresaId, fecha: a.fecha, rutK: a.rutK })) });
+    const partes = [`${num(r.corregidas)} ${r.corregidas === 1 ? 'marca corregida' : 'marcas corregidas'}`];
+    if (r.sinCambio) partes.push(`${num(r.sinCambio)} ya tenían ese contratista`);
+    if (r.errores?.length) partes.push(`${num(r.errores.length)} no se pudieron cambiar (${r.errores[0].motivo})`);
+    aviso(`${partes.join(' · ')}.`, r.errores?.length ? 'error' : undefined);
+    $('dlgCorregir').close();
+    v.sel.clear();
+    e.cacheAsis.clear();
+    await cargar();
+  } catch (err) { aviso(err.message, 'error'); }
+  finally { boton.disabled = false; }
 }
 
 function porContratista() {
@@ -207,13 +279,15 @@ function verDetalle(i) {
   const fila = (t, x) => `<div class="det-fila"><dt>${t}</dt><dd>${escapeHtml(x ?? '—')}</dd></div>`;
   $('detalle').innerHTML = `<h2>Detalle de asistencia</h2><dl class="det">
     <div class="det-grupo">${fila('Persona', a.nombre)}${fila('RUT', a.rut)}${fila('ID en el teléfono', a.trabajadorId)}</div>
-    <div class="det-grupo">${fila('Empresa', nombreEmpresa(a.empresaId))}${fila('Contratista en ese momento', a.contratista)}${fila('Método', METODOS[a.metodo] || a.metodo)}</div>
+    <div class="det-grupo">${fila('Empresa', nombreEmpresa(a.empresaId))}${fila('Contratista', a.contratista)}${fila('Método', METODOS[a.metodo] || a.metodo)}</div>
+    ${a.contratistaCorregidoEn ? `<div class="det-grupo">${fila('Contratista original', a.contratistaOriginal || 'Sin contratista')}${fila('Corregido por', a.contratistaCorregidoPorNombre)}${fila('Cuándo', new Date(a.contratistaCorregidoEn).toLocaleString('es-CL'))}${fila('Motivo de la corrección', a.contratistaMotivo)}</div>` : ''}
     <div class="det-grupo">${fila('Fecha', formatearFecha(a.fecha))}${fila('Hora', a.hora)}${fila('Hora con zona', a.timestamp)}</div>
     <div class="det-grupo">${fila('Registrado por', a.registradoPorNombre)}${fila('Correo', a.registradoPorEmail)}${fila('Dispositivo', a.dispositivoId)}
       ${fila('Marcado sin conexión', a.creadoSinConexion ? 'Sí' : 'No')}${fila('Recibido en Azure', a.recibidoEnUtc ? new Date(a.recibidoEnUtc).toLocaleString('es-CL') : '—')}</div>
     ${a.alertaQr ? `<div class="det-grupo det-alerta">${fila('⚠ Revisar (QR)', a.alertaQr.split('|').map(x => ALERTAS_QR[x] || x).join(' · '))}</div>` : ''}
     <div class="det-grupo">${fila('ID asistencia', a.id)}</div>
     ${a.anulada ? `<div class="det-grupo">${fila('Estado', 'ANULADA')}${fila('Motivo', a.anuladaMotivo)}${fila('Anulada por', a.anuladaPorNombre)}${fila('Cuándo', a.anuladaEn ? new Date(a.anuladaEn).toLocaleString('es-CL') : '—')}</div>` : ''}</dl>
+    ${!a.anulada && e.puedeEditar ? `<p><button type="button" class="btn-sec" data-acorregir="${i}">Corregir contratista…</button></p>` : ''}
     ${!a.anulada ? (e.puedeEditar
       ? `<form class="f-anular" data-anular="${i}"><label>Anular esta asistencia (no se borra: queda registrada como anulada con el motivo)
           <input name="motivo" maxlength="300" required placeholder="Ej: se marcó a otra persona por error"></label>
@@ -257,9 +331,9 @@ function exportar(formato) {
       filas: [['Nombre', 'RUT', 'Contratista', ...dias.map(f => f.slice(8)), 'Total'],
         ...personas.map(p => { const fila = dias.map(f => marca.has(`${p.rutK}|${f}`) ? '✓' : ''); return [p.nombre, p.rut, p.contratista, ...fila, fila.filter(Boolean).length]; })] }];
   } else {
-    hojas = [{ nombre: 'Asistencia', filas: [['Empresa', 'Fecha', 'Hora', 'Nombre', 'RUT', 'Contratista', 'Método', 'Registrado por', 'Correo', 'Sin conexión', 'ID asistencia'],
+    hojas = [{ nombre: 'Asistencia', filas: [['Empresa', 'Fecha', 'Hora', 'Nombre', 'RUT', 'Contratista', 'Método', 'Registrado por', 'Correo', 'Sin conexión', 'Contratista original (si se corrigió)', 'ID asistencia'],
       ...v.filtradas.map(a => [nombreEmpresa(a.empresaId), formatearFecha(a.fecha), a.hora, a.nombre, a.rut, a.contratista, METODOS[a.metodo] || a.metodo,
-        a.registradoPorNombre, a.registradoPorEmail || '', a.creadoSinConexion ? 'Sí' : 'No', a.id])] }];
+        a.registradoPorNombre, a.registradoPorEmail || '', a.creadoSinConexion ? 'Sí' : 'No', a.contratistaCorregidoEn ? (a.contratistaOriginal || 'Sin contratista') : '', a.id])] }];
   }
   const nombre = `${base}_${v.vista}`;
   if (formato === 'xlsx') descargarXlsx(`${nombre}.xlsx`, hojas);
