@@ -8,6 +8,7 @@ import { calendario } from './panel-graficos.js';
 import { crearIndice, buscar } from './search.js';
 import { faltantes, nombreTipo } from './documentos.js';
 import { descargarXlsx, descargarCsv } from './xlsx.js';
+import { abrirCredenciales, imprimirCredencialDe, reemitirCredencialDe, codigoLegible } from './panel-credenciales.js';
 
 const v = { vista: 'lista', limite: PASO, indice: [], filtroDocs: '', ficha: null, importar: [] };
 
@@ -17,6 +18,11 @@ export function iniciarPersonas() {
   $('pMas').addEventListener('click', () => { v.limite += PASO; renderLista(); });
   document.querySelectorAll('[data-pvista]').forEach(b => b.addEventListener('click', () => mostrarVista(b.dataset.pvista)));
   $('pXlsx').addEventListener('click', exportarLista);
+  $('pCred').addEventListener('click', () => {
+    const cont = $('pCont').value, q = $('pBuscar').value.trim();
+    const lista = filtradas().filter(p => p.estado === 'ACTIVO' || p.estado === 'INACTIVO');
+    abrirCredenciales(lista, cont ? `Contratista ${nombreContratista(cont)}` : q ? `Búsqueda «${q}»` : 'Personas de la lista (activas e inactivas)');
+  });
   $('dupLista').addEventListener('click', onDuplicados);
   $('impArchivo').addEventListener('change', leerArchivo);
   $('impPlantilla').addEventListener('click', () => descargarCsv('plantilla_personas.csv', [['rut', 'nombre', 'contratista', 'empresa'], ['12.345.678-5', 'Juan Pérez González', 'Temporeros Unidos SpA', 'Santa Ana']]));
@@ -198,6 +204,13 @@ function renderFicha() {
           : 'Aún no marca con QR: la primera vez que lo haga quedará registrada su cédula.'}${v.ficha.qr.fallosHoy ? ` <strong class="txt-error">${v.ficha.qr.fallosHoy} ${v.ficha.qr.fallosHoy === 1 ? 'intento fallido' : 'intentos fallidos'} hoy${v.ficha.qr.fallosHoy >= 5 ? ' (bloqueado hasta mañana)' : ''}.</strong>` : ''}</p>
         ${v.ficha.qr.cedulaRegistrada || v.ficha.qr.fallosHoy ? `<button type="button" class="btn-sec" data-qr-reiniciar ${editable ? '' : 'disabled'}>Reiniciar cédula del QR</button>
           <p class="nota">Úsalo si la registró mal o cambió de cédula: la próxima vez que marque se registra de nuevo (y se quitan los intentos fallidos).</p>` : ''}` : '<p class="nota">—</p>'}
+        <h3>Credencial con QR (Modo Bus)</h3>
+        ${p.estado === 'FUSIONADA' ? '<p class="nota">Una ficha fusionada no lleva credencial: se usa la de la ficha principal.</p>'
+          : `${p.credencial ? `<p class="nota">Código <strong class="num">${escapeHtml(codigoLegible(p.credencial))}</strong>${p.credencialVersion > 1 ? ` (versión ${p.credencialVersion})` : ''}${p.credencialEmitidaEn ? ` · emitida el ${new Date(p.credencialEmitidaEn).toLocaleDateString('es-CL')}` : ''}.
+            Al escanearla en el Modo Bus queda registrada con el contratista del bus.</p>` : '<p class="nota">Aún no tiene credencial. Imprímela aquí o para todo su contratista desde Personas → 🪪 Credenciales.</p>'}
+          <div class="f-botones-izq"><button type="button" class="btn-sec" data-cred-imprimir ${editable ? '' : 'disabled'}>🪪 ${p.credencial ? 'Reimprimir (mismo código)' : 'Crear e imprimir'}</button>
+            ${p.credencial ? `<button type="button" class="btn-sec" data-cred-reemitir ${editable ? '' : 'disabled'}>Reemitir (perdida o dañada)</button>` : ''}</div>
+          ${p.credencial ? '<p class="nota">Reemitir crea un código nuevo: la credencial anterior deja de servir en cuanto los teléfonos se actualizan.</p>' : ''}`}
         <h3>Historial de cambios</h3>
         ${historial.length ? `<ul class="f-hist">${historial.map(h => `<li><span class="f-hist-f">${new Date(h.fecha).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}</span>
           <span>${histTexto(h)}${h.motivo ? ` <em>— ${escapeHtml(h.motivo)}</em>` : ''}${h.porNombre ? ` <span class="nota">(${escapeHtml(h.porNombre)})</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="nota">Sin cambios registrados.</p>'}
@@ -216,6 +229,12 @@ function renderFicha() {
 }
 
 async function onFicha(ev) {
+  if (ev.target.closest('[data-cred-imprimir]') || ev.target.closest('[data-cred-reemitir]')) {
+    const p = e.porRutK.get(v.ficha.persona.rutK || rutClave(v.ficha.persona.rut)) || { ...v.ficha.persona, rutK: v.ficha.persona.rutK || rutClave(v.ficha.persona.rut) };
+    const ok = ev.target.closest('[data-cred-reemitir]') ? await reemitirCredencialDe(p) : await imprimirCredencialDe(p);
+    if (ok) { Object.assign(v.ficha.persona, { credencial: p.credencial, credencialVersion: p.credencialVersion, credencialEmitidaEn: p.credencialEmitidaEn }); renderFicha(); }
+    return;
+  }
   if (ev.target.closest('[data-qr-reiniciar]')) {
     if (!exigirEdicion()) return;
     if (!confirm(`¿Reiniciar la cédula del QR de ${v.ficha.persona.nombre}? La próxima vez que marque con QR se registrará de nuevo.`)) return;

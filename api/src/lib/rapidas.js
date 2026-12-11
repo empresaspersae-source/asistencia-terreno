@@ -39,7 +39,7 @@ const publica = (x) => ({
   registradoPorId: x.registradoPorId, registradoPorNombre: x.registradoPorNombre, dispositivoId: x.dispositivoId || '',
   creadoSinConexion: !!x.creadoSinConexion, estado: x.estado, rut: x.rut || '', rutK: x.rutK || '', nombre: x.nombre || '',
   asistenciaId: x.asistenciaId || '', resultado: x.resultado || '', resueltaPorNombre: x.resueltaPorNombre || '', resueltaEn: x.resueltaEn || '',
-  resueltaDesde: x.resueltaDesde || '', motivoDescarte: x.motivoDescarte || '', recibidoEnUtc: x.recibidoEnUtc,
+  resueltaDesde: x.resueltaDesde || '', motivoDescarte: x.motivoDescarte || '', recibidoEnUtc: x.recibidoEnUtc, busId: x.busId || '',
 });
 
 /**
@@ -66,7 +66,8 @@ async function recibirRapidas(lista, perfil, { contexto } = {}) {
       timestampUtc: new Date(r.timestampUTC || r.timestamp).toISOString(), contratistaId: r.contratistaId, contratista: texto(r.contratista, 200) || '',
       nota: texto(r.nota || '', 300) || '', registradoPorId: r.registradoPorId, registradoPorNombre: r.registradoPorNombre,
       registradoPorEmail: texto(r.registradoPorEmail || '', 256) || '', dispositivoId: texto(r.dispositivoId || '', 64) || '',
-      creadoSinConexion: !!r.creadoSinConexion, estado: 'PENDIENTE', recibidoEnUtc: new Date().toISOString(), ...(resolucion || {}),
+      creadoSinConexion: !!r.creadoSinConexion, busId: UUID.test(r.busId || '') ? r.busId : '', // Modo Bus: bus en que bajó
+      estado: 'PENDIENTE', recibidoEnUtc: new Date().toISOString(), ...(resolucion || {}),
     };
     const quienTel = quien(perfil, r.registradoPorNombre);
     if (await insertarSiNoExiste(t, nueva)) {
@@ -179,7 +180,7 @@ async function identificarRapida(d, perfil, { contexto } = {}) {
   const asis = { id: r.rapidaId, trabajadorId: per?.idPrincipal || `P-${rutK}`, rut, nombre, contratistaId, contratista: contratista || 'Sin contratista',
     fecha: r.fecha, hora: r.hora, timestamp: r.timestampLocal, timestampUTC: r.timestampUtc, estado: 'PRESENTE', metodo: 'RAPIDA',
     registradoPorId: r.registradoPorId, registradoPorNombre: r.registradoPorNombre, registradoPorEmail: r.registradoPorEmail || '',
-    dispositivoId: r.dispositivoId, creadoSinConexion: r.creadoSinConexion, empresaNombre: '' };
+    dispositivoId: r.dispositivoId, creadoSinConexion: r.creadoSinConexion, empresaNombre: '', busId: r.busId || '' };
   const g = await guardarUna(entidad(asis, d.empresaId, por.id));
   const resultado = g.duplicado ? 'YA_TENIA_MARCA' : 'ASISTENCIA_CREADA';
 

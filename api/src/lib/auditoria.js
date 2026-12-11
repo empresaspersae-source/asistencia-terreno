@@ -37,6 +37,9 @@ const TIPOS = {
   RAPIDA_DESCARTADA: 'Asistencia rápida descartada',
   QR_RECHAZADO: 'QR: datos de cédula no coinciden',
   QR_REINICIADO: 'QR: cédula reiniciada',
+  BUS_CERRADO: 'Bus cerrado (conteo)',
+  CREDENCIALES_EMITIDAS: 'Credenciales emitidas',
+  CREDENCIAL_REEMITIDA: 'Credencial reemitida',
 };
 /** Eventos que puede enviar un teléfono (los demás los genera el servidor). */
 const TIPOS_TELEFONO = new Set(['INICIO_SESION', 'CIERRE_SESION', 'CAMBIO_EMPRESA', 'ERROR_SINCRONIZACION']);

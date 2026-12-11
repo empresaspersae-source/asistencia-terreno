@@ -7,6 +7,7 @@ import {
 import { columnas } from './panel-graficos.js';
 import { descargarXlsx, descargarCsv } from './xlsx.js';
 import { verDocumento } from './panel-personas.js';
+import { abrirCredenciales } from './panel-credenciales.js';
 
 const v = { hoy: [], id: null, ficha: null, stats: null };
 
@@ -87,7 +88,8 @@ function renderFicha() {
       <p class="f-sub">${c.rut ? `RUT <span class="num">${escapeHtml(c.rut)}</span>` : '<span class="chip-falta">Sin RUT</span>'} ·
         ${empresasDe(c).map(x => `<span class="badge-empresa" style="--c:${escapeHtml(colorEmpresa(x))}">${escapeHtml(nombreEmpresa(x))}</span>`).join(' ')}
         · Dotación actual: <strong>${num(dotacion(c.id))}</strong> ${c.activo === false ? '· <span class="chip-estado inactivo">Inactivo</span>' : ''}</p></div>
-      <button type="button" class="btn-sec" data-cerrar>Cerrar</button></header>
+      <div class="f-botones-izq"><button type="button" class="btn-sec" data-ccred title="Credenciales con QR para el Modo Bus">🪪 Credenciales (${num(personas.filter(p => p.estado === 'ACTIVO').length)})</button>
+      <button type="button" class="btn-sec" data-cerrar>Cerrar</button></div></header>
 
     <section class="f-sec"><h3>Asistencia y días-hombre</h3>
       <div class="p-filtros p-filtros-int">
@@ -194,6 +196,11 @@ async function renderStats() {
 async function onClick(ev) {
   const r = ev.target.closest('[data-crango]');
   if (r) { const [d, h] = rango(r.dataset.crango); $('cfDesde').value = d; $('cfHasta').value = h; marcar(r.dataset.crango); return renderStats(); }
+  if (ev.target.closest('[data-ccred]')) {
+    const c = e.contratistas.get(v.id);
+    abrirCredenciales(e.personas.filter(p => p.contratistaId === v.id && p.estado === 'ACTIVO'), `Contratista ${c?.nombre || ''}`);
+    return;
+  }
   const rep = ev.target.closest('[data-crep]');
   if (rep) return reporte(rep.dataset.crep);
   const doc = ev.target.closest('[data-cverdoc]');

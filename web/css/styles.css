@@ -549,3 +549,127 @@ body { transition: background-color .2s, color .2s; }
 .qr-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 30dvh; overflow: auto; }
 .qr-lista li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--fondo); }
 .qr-lista .qr-alerta { color: var(--ambar-texto, #8a5a00); font-size: .8rem; }
+
+/* ---------- Modo Bus: pasar asistencia en la bajada del bus (v3.5) ---------- */
+.btn-bus { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 0 0 12px; padding: 10px 14px;
+  border: 0; border-radius: var(--radio); background: var(--empresa); color: var(--empresa-texto); text-align: left; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0,0,0,.14); font: inherit; }
+.btn-bus:active { transform: scale(.99); filter: brightness(.95); }
+.bb-icono { font-size: 2rem; line-height: 1; flex: none; }
+.bb-txt { flex: 1; min-width: 0; }
+.bb-t { display: block; font-size: 1.18rem; font-weight: 800; line-height: 1.2; }
+.bb-s { display: block; font-size: .85rem; opacity: .9; line-height: 1.3; margin-top: 2px; }
+.bb-flecha { font-size: 2rem; line-height: 1; opacity: .8; flex: none; }
+.btn-bus.abierto { box-shadow: 0 0 0 3px var(--ambar), 0 2px 0 rgba(0,0,0,.14); }
+
+.dlg-bus { width: 100%; max-width: 100%; height: 100%; max-height: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: var(--fondo); color: var(--tinta); overflow: hidden; }
+.dlg-bus[open] { display: flex; flex-direction: column; }
+.dlg-bus::backdrop { background: var(--fondo); }
+.bus-paso { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.bus-paso[hidden] { display: none; }
+.bus-cab { display: flex; align-items: center; gap: 10px; flex: none; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+  background: var(--empresa); color: var(--empresa-texto); }
+.bus-cab h2 { flex: 1; margin: 0; font-size: 1.25rem; }
+.bus-salir { flex: none; min-height: 40px; background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 55%, transparent); }
+.bus-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 12px 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.bus-conts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.bus-cont { width: 100%; min-height: 64px; display: grid; gap: 2px; padding: 10px 14px; text-align: left; cursor: pointer; font: inherit;
+  border: 2px solid var(--empresa); border-radius: var(--radio); background: var(--superficie); color: var(--tinta); }
+.bus-cont strong { font-size: 1.08rem; }
+.bus-cont span { font-size: .84rem; color: var(--tinta-suave); }
+.bus-cont:active { background: color-mix(in srgb, var(--empresa) 12%, var(--superficie)); }
+.bus-h3 { margin: 18px 0 6px; font-size: .95rem; color: var(--tinta-suave); }
+.bus-hoy { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bus-hoy-b { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; font: inherit;
+  border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); color: var(--tinta); text-align: left; }
+.bus-hoy-b:not(:disabled) { cursor: pointer; border-color: var(--ambar); }
+.bus-hoy-b:disabled { opacity: 1; }
+.bh-h { font-variant-numeric: tabular-nums; font-weight: 800; }
+.bh-c { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bh-e { font-size: .82rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.bh-e.ok { background: var(--verde-claro); color: var(--verde-accion); }
+.bh-e.dif { background: var(--ambar-claro); color: var(--ambar); }
+.bh-e.abierto { background: var(--ambar); color: #fff; }
+
+.bus-cab-reg { align-items: center; }
+.bus-quien { flex: 1; min-width: 0; display: grid; }
+.bus-quien strong { font-size: 1.12rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bus-sub { font-size: .82rem; opacity: .9; }
+.bus-link { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; padding: 0; cursor: pointer; }
+.bus-cuenta { flex: none; display: grid; justify-items: center; line-height: 1; padding: 4px 10px; border-radius: var(--radio); background: rgba(255,255,255,.2); }
+.bus-cuenta strong { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.bus-cuenta span { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.bus-cambiar { flex: none; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: end; padding: 8px 12px; background: var(--superficie); border-bottom: 1px solid var(--linea); }
+.bus-cambiar[hidden] { display: none; }
+.bus-cambiar .campo { grid-column: 1 / -1; margin: 0; }
+.bus-cambiar select { min-height: 46px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); }
+.bus-aviso { flex: none; margin: 8px 12px 0; padding: 10px 12px; border-radius: var(--radio); background: var(--ambar-claro); color: var(--tinta); border: 1px solid var(--ambar); }
+.bus-aviso[hidden] { display: none; }
+.bus-aviso p { margin: 0 0 6px; font-size: .9rem; line-height: 1.3; }
+.bus-aviso .btn-sec { min-height: 40px; padding: 6px 12px; }
+.bus-aviso-b { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* La cámara se achica si falta espacio (aviso abierto, teléfono chico): los botones de abajo siempre quedan a la vista */
+.bus-visor { position: relative; flex: 0 1 300px; min-height: 150px; max-height: 36dvh; margin: 8px 12px 0; border-radius: 14px; overflow: hidden; background: #0b0f0d; }
+.bus-visor video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bus-visor.apagada video { visibility: hidden; }
+.bus-marco { position: absolute; inset: 14% 22%; border: 3px solid rgba(255,255,255,.9); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); pointer-events: none; }
+.bus-visor.apagada .bus-marco { display: none; }
+.bus-cam-msg { position: absolute; inset: auto 10px 10px 10px; margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.72); color: #fff; font-size: .88rem; text-align: center; }
+.bus-cam-msg[hidden] { display: none; }
+.bus-flash { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 14px; text-align: center;
+  opacity: 0; pointer-events: none; transform: scale(.97); transition: opacity .12s, transform .12s; color: #fff; }
+.bus-flash.visible { opacity: 1; transform: none; }
+.bus-flash.ok { background: rgba(31,138,76,.94); }
+.bus-flash.ya { background: rgba(154,91,0,.94); }
+.bus-flash.error { background: rgba(179,38,30,.94); }
+.bf-i { font-size: 3.2rem; font-weight: 900; line-height: 1; }
+.bf-n { font-size: 1.45rem; line-height: 1.2; }
+.bf-d { font-size: 1rem; font-weight: 600; opacity: .95; }
+.bus-ctrl { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.bus-ctrl-b { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 1.15rem; cursor: pointer; }
+.bus-ctrl-b[hidden] { display: none; }
+.bus-ctrl-b[aria-pressed="true"]#busLinterna { background: #ffd54a; color: #111; }
+.bus-ctrl-b[aria-pressed="false"]#busCamara { background: rgba(179,38,30,.85); }
+.bus-ultimo { flex: none; margin: 6px 14px 0; min-height: 1.2em; font-size: .9rem; color: var(--tinta-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-ultimo strong { color: var(--tinta); }
+.bus-buscar { flex: none; position: relative; margin: 6px 12px 0; }
+.bus-buscar input { width: 100%; height: 50px; padding: 0 44px 0 12px; font-size: 1.05rem; font-weight: 600; border: 2px solid var(--empresa);
+  border-radius: var(--radio); background: var(--superficie); }
+.bus-buscar input::placeholder { font-weight: 400; font-size: .95rem; color: var(--tinta-suave); }
+.bus-buscar input::-webkit-search-cancel-button { display: none; }
+.bus-buscar input:placeholder-shown + .btn-limpiar { display: none; }
+.bus-seg { flex: none; margin: 8px 12px 0; grid-template-columns: 1fr 1fr; }
+.bus-seg button { padding: 0 6px; line-height: 1.15; }
+.bus-seg button[aria-pressed="true"] { background: var(--empresa); color: var(--empresa-texto); }
+.bus-lista { display: block; flex: 1 1 0; min-height: 96px; overflow: auto; margin: 8px 12px 0; border: 1px solid var(--linea); border-radius: var(--radio);
+  background: var(--superficie); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.bus-lista .vacio { padding: 16px; list-style: none; }
+.bus-lista .btn-agregar-vacio, .bus-lista .bus-sin-cred { margin-top: 10px; width: 100%; }
+.bus-sep { list-style: none; padding: 8px 12px; font-size: .82rem; font-weight: 700; color: var(--tinta-suave); background: var(--fondo); border-top: 1px solid var(--linea); }
+.bus-otro { color: var(--ambar); font-weight: 600; }
+.bus-lista .fila.es-rapida { background: var(--azul-claro); }
+.bus-lista .btn-ver-mas { margin: 8px; width: calc(100% - 16px); }
+.bus-pie { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.bus-pie .btn-sec { min-height: 60px; font-weight: 800; }
+.bus-pie .btn-grande { background: var(--empresa); color: var(--empresa-texto); }
+.bus-conteo { width: 100%; height: 84px; margin: 6px 0 4px; text-align: center; font-size: 2.6rem; font-weight: 900; font-variant-numeric: tabular-nums;
+  border: 3px solid var(--empresa); border-radius: var(--radio); background: var(--superficie); }
+.bus-dif { margin: 8px 0 16px; padding: 12px; border-radius: var(--radio); background: var(--fondo); font-size: 1rem; line-height: 1.35; border: 1px solid var(--linea); }
+.bus-dif.ok { background: var(--verde-claro); color: var(--verde-accion); border-color: var(--verde-accion); font-weight: 700; }
+.bus-dif.falta, .bus-dif.sobra { background: var(--ambar-claro); color: var(--tinta); border-color: var(--ambar); }
+.bus-volver { width: 100%; margin-top: 8px; }
+.bus-toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 760px) {
+  .dlg-bus .bus-paso { width: min(720px, 100%); margin: 0 auto; }
+}
+/* Teléfonos chicos: la cámara y la lista ceden espacio para que "Cerrar bus" siempre se vea */
+@media (max-height: 700px) {
+  .bus-visor { min-height: 112px; max-height: 30dvh; }
+  .bus-lista { min-height: 84px; }
+  .bus-cab { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
+  .bus-cuenta strong { font-size: 1.6rem; }
+  .bus-pie .btn-sec, .bus-pie .btn-grande { min-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { .bus-flash { transition: none; } }

@@ -2,7 +2,7 @@
 import { compactar, normalizar } from './utils.js';
 
 const DB_NAME = 'asistencia_terreno';
-const DB_VERSION = 7; // v2: RUT y sync · v3: contratistas en terreno · v4: fotos · v5: multiempresa · v6: eventos (auditoría) · v7: asistencia rápida
+const DB_VERSION = 8; // v2: RUT y sync · v3: contratistas en terreno · v4: fotos · v5: multiempresa · v6: eventos (auditoría) · v7: asistencia rápida · v8: Modo Bus
 
 export const STORES = {
   TRAB: 'trabajadores',
@@ -14,6 +14,7 @@ export const STORES = {
   EMP: 'empresas',
   EVT: 'eventos', // Fase 3: inicio/cierre de sesión, cambio de empresa y errores, para la bitácora central
   RAP: 'rapidas', // asistencia rápida: foto + contratista ahora, RUT y nombre después
+  BUS: 'buses',   // Modo Bus: cada llegada de bus (contratista, hora) y cuántas personas bajaron
 };
 
 // Los registros anteriores a la Fase 1 pertenecen a esta empresa
@@ -115,6 +116,12 @@ export function openDB() {
         s.createIndex('syncStatus', 'syncStatus');
         s.createIndex('fotoSync', 'fotoSync');
         s.createIndex('empresa_estado', ['empresaId', 'estado']);
+        s.createIndex('empresa_fecha', ['empresaId', 'fecha']);
+      }
+      // v8: Modo Bus. Las marcas hechas en un bus llevan busId (campo nuevo; las anteriores no lo tienen).
+      if (!db.objectStoreNames.contains(STORES.BUS)) {
+        const s = db.createObjectStore(STORES.BUS, { keyPath: 'id' });
+        s.createIndex('syncStatus', 'syncStatus');
         s.createIndex('empresa_fecha', ['empresaId', 'fecha']);
       }
       if (ev.oldVersion > 0 && ev.oldVersion < 5) {

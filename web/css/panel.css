@@ -307,3 +307,50 @@ button.kpi-espacio:hover { border-color: var(--serie); }
 .f-botones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .btn-ok { background: var(--verde-accion); color: #fff; border-color: var(--verde-accion); }
 .chip-corregido { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; font-size: 0.75rem; background: var(--superficie); border: 1px solid var(--linea); cursor: help; }
+
+/* ---------- Modo Bus: buses y credenciales con QR (v3.5) ---------- */
+.chip-bus { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 800; white-space: nowrap; }
+.chip-bus.ok { background: var(--verde-claro); color: var(--verde-accion); }
+.chip-bus.falta { background: var(--rojo-claro); color: var(--rojo); }
+.chip-bus.sobra { background: var(--ambar-claro); color: var(--ambar); }
+.chip-bus.abierto { background: var(--azul-claro); color: var(--azul); }
+.p-tabla tr.fila-alerta td:first-child { box-shadow: inset 4px 0 0 var(--st-serio, var(--rojo)); }
+.f-botones-izq { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.f-cab .f-botones-izq { justify-content: flex-end; }
+.f-bus-corregir { margin-top: 14px; padding: 14px 16px; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); }
+.f-bus-corregir h3 { margin: 0; font-size: 1rem; }
+#dlgBusP .kpis { margin-top: 10px; }
+#dlgBusP .f-scroll { max-height: 46vh; }
+
+/* Vista previa de la credencial en el diálogo (en pantalla, a escala) */
+.cred-muestra { display: grid; place-items: center; padding: 12px; margin: 4px 0; background: var(--fondo); border: 1px dashed var(--linea); border-radius: var(--radio); }
+.cred-muestra .r-cred { width: 342px; height: 216px; font-size: 13px; }   /* 85,6 × 54 mm a 4 px/mm */
+.cred-muestra .rc-qr svg { width: 124px; height: 124px; }
+
+/* La credencial: tamaño tarjeta de crédito (85,6 × 54 mm). Sirve igual en pantalla (muestra) y al imprimir. */
+.r-cred { box-sizing: border-box; display: grid; grid-template-rows: 16% 1fr 11%; overflow: hidden; background: #fff; color: #000;
+  border: 1px dashed #9aa3a0; border-radius: 10px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rc-banda { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 0 4%; background: var(--c); color: var(--t);
+  font-weight: 800; font-size: .72em; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.rc-cuerpo { display: grid; grid-template-columns: 1fr auto; gap: 3%; align-items: center; padding: 2% 4% 0; min-height: 0; }
+.rc-datos { min-width: 0; }
+.rc-nombre { font-size: 1.08em; font-weight: 800; line-height: 1.15; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rc-rut { margin-top: .35em; font-size: 1.05em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rc-cont { margin-top: .3em; font-size: .7em; color: #333; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rc-qr svg { display: block; }
+.rc-pie { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 0 4%; border-top: 1px solid #ddd; font-size: .6em; color: #333; white-space: nowrap; overflow: hidden; }
+.rc-cod { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; font-size: 1.2em; letter-spacing: .06em; color: #000; }
+
+/* Las credenciales van en hoja vertical (los reportes del panel usan hoja horizontal) */
+@page credenciales { size: portrait; margin: 10mm; }
+@media print {
+  body.imprimiendo-cred #reporte { font-size: 10pt; }
+  .r-creds, .r-cred-hoja { page: credenciales; }
+  .r-creds { display: block; }
+  .r-cred-hoja { display: grid; grid-template-columns: repeat(2, 85.6mm); grid-auto-rows: 54mm; gap: 7mm 8mm; justify-content: center; align-content: start;
+    break-after: page; page-break-after: always; }
+  .r-cred-hoja:last-child { break-after: auto; page-break-after: auto; }
+  .r-cred-hoja .r-cred { width: 85.6mm; height: 54mm; border: .3mm dashed #9aa3a0; border-radius: 3mm; break-inside: avoid; font-size: 10.5pt; }
+  .r-cred-hoja .rc-qr svg { width: 31mm; height: 31mm; }
+}

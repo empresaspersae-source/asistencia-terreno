@@ -24,6 +24,10 @@ Hay que servir la carpeta:
 - `panel.html` + `js/panel*.js` — panel web de la oficina (Fase 2): Inicio (indicadores y alertas), Asistencia
   (consultas, matriz mensual), Personas (ficha 360°, estados, duplicados, importación) y Contratistas (ficha, días-hombre, reportes)
 - `js/xlsx.js` — genera archivos Excel (.xlsx) en el navegador sin librerías externas
+- **Modo Bus (v3.5):** `js/modo-bus.js` (pantalla: elegir contratista, escaneo continuo, lista, cierre con conteo),
+  `js/bus.js` (datos: buses, envío, "los que vienen seguido"), `js/escaner-continuo.js` (cámara que lee sin parar:
+  BarcodeDetector o `js/vendor/jsQR.min.js`), `js/panel-buses.js` (panel: Buses) y `js/panel-credenciales.js`
+  (credenciales con QR para imprimir). Servidor: `api/src/lib/buses.js`, `api/src/lib/credenciales.js`, `api/src/functions/buses.js`
 - `scripts/convertir_excel.py` + `scripts/importar_historial.js` (`4_importar_historial.sh`) — carga del historial del sistema anterior
 - `api/src/lib/fichas.js`, `api/src/functions/fichas.js` — servidor de las fichas 360°, estados, fusión y documentos de contratistas
 

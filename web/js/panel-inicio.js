@@ -8,6 +8,7 @@ import { barrasH, columnas, variacion } from './panel-graficos.js';
 import { faltantes } from './documentos.js';
 import { alertasTelefono, espacioNube, tileEspacio, nivelEspacio } from './panel-salud.js';
 import { pendientesRapidas } from './panel-rapidas.js';
+import { resumenBus } from './panel-buses.js';
 
 const presentesDe = (lista) => new Set(lista.map(a => a.rutK));
 
@@ -122,8 +123,13 @@ export async function renderInicio() {
       tip: `<strong>${diaSemana(f)} ${formatearFecha(f)}</strong><br>${num(n)} presentes` };
   }), { vacio: 'Sin asistencia en estos días.' });
 
+  // Modo Bus: buses del día que no cuadran o que siguen abiertos
+  const busesDia = await fuente.buses(e.empresa, dia, dia).catch(() => []);
+  const marcasDia = todas.filter(a => a.fecha === dia);
+  const buses = busesDia.map(b => ({ b, r: resumenBus(b, marcasDia, rapidasPend) }));
+
   await Promise.all([cargarTelefonos(), pEspacio]);
-  renderAlertas(dia, hoy, rapidasPend);
+  renderAlertas(dia, hoy, rapidasPend, buses);
 }
 
 /** Estado de los teléfonos para las alertas (solo con sesión; se refresca cada 2 minutos). */
@@ -137,8 +143,16 @@ function tile(titulo, valor, detalle, clase = '') {
   return `<div class="kpi ${clase}"><span class="kpi-t">${titulo}</span><strong class="kpi-v">${valor}</strong><span class="kpi-d">${detalle}</span></div>`;
 }
 
-function renderAlertas(dia, hoy, rapidas = []) {
+function renderAlertas(dia, hoy, rapidas = [], buses = []) {
   const alertas = [];
+  const noCuadran = buses.filter(x => x.b.estado === 'CERRADO' && x.r.dif);
+  if (noCuadran.length) {
+    const faltan = noCuadran.reduce((s, x) => s + Math.max(0, x.r.dif), 0);
+    alertas.push(['serious', '🚌', `${num(noCuadran.length)} ${noCuadran.length === 1 ? 'bus no cuadra' : 'buses no cuadran'} (bajaron más o menos personas de las registradas${faltan ? `: faltan ${num(faltan)}` : ''})`, 'buses', '']);
+  }
+  const hace = (b) => (Date.now() - Date.parse(b.abiertoEn)) / 60000;
+  const sinCerrar = buses.filter(x => x.b.estado !== 'CERRADO' && (dia < fechaLocal() || hace(x.b) > 90));
+  if (sinCerrar.length) alertas.push(['warning', '🚌', `${num(sinCerrar.length)} ${sinCerrar.length === 1 ? 'bus sigue abierto' : 'buses siguen abiertos'} sin conteo (más de 1 hora y media)`, 'buses', '']);
   const qrRevisar = hoy.filter(a => a.alertaQr && !a.anulada);
   if (qrRevisar.length) alertas.push(['warning', '▦', `${num(qrRevisar.length)} ${qrRevisar.length === 1 ? 'marca' : 'marcas'} con QR para revisar (primera vez con QR o mismo celular que otra persona)`, 'asistencia', 'qr-revisar']);
   if (rapidas.length) alertas.push(['serious', '📷', `${num(rapidas.length)} ${rapidas.length === 1 ? 'persona marcada' : 'personas marcadas'} con asistencia rápida sin identificar (falta RUT y nombre)`, 'asistencia', 'rapidas']);

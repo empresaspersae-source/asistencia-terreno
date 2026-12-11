@@ -13,8 +13,10 @@ import { iniciarAuditoria, cargarAuditoria, filtrarAuditoria } from './panel-aud
 import { iniciarSalud, cargarSalud } from './panel-salud.js';
 import { iniciarRapidas } from './panel-rapidas.js';
 import { iniciarAppCelular } from './panel-app.js';
+import { iniciarBuses, cargarBuses } from './panel-buses.js';
+import { iniciarCredenciales } from './panel-credenciales.js';
 
-const VISTAS = ['inicio', 'asistencia', 'personas', 'contratistas', 'auditoria', 'salud'];
+const VISTAS = ['inicio', 'asistencia', 'buses', 'personas', 'contratistas', 'auditoria', 'salud'];
 let vista = 'inicio';
 const cargadas = new Set();
 const guardar = (k, x) => { try { localStorage.setItem(k, x); } catch { /* preferencia no crítica */ } };
@@ -96,6 +98,7 @@ async function mostrar(v, opciones = {}) {
     if (opciones.filtro || opciones.persona !== undefined || opciones.contratistaId !== undefined) await filtrarAsistencia(opciones);
     else if (!cargadas.has('asistencia')) await cargarAsistencia();
   }
+  if (vista === 'buses') await cargarBuses();
   if (vista === 'personas' && opciones.filtro) filtrarPersonas(opciones);
   if (vista === 'contratistas') { if (opciones.filtro) filtrarContratistas(opciones); await prepararContratistas(); }
   if (vista === 'auditoria') { if (opciones.texto !== undefined) await filtrarAuditoria(opciones); else if (!cargadas.has('auditoria')) await cargarAuditoria(); }
@@ -117,6 +120,7 @@ async function init() {
   activarTooltips();
   iniciarInicio(); iniciarAsistencia(); iniciarPersonas(); iniciarContratistas(); iniciarAuditoria(); iniciarSalud();
   iniciarAppCelular();
+  iniciarBuses(); iniciarCredenciales();
   $('btnRecargar').addEventListener('click', () => { $('btnRecargar').disabled = true; location.reload(); });
   iniciarRapidas({ despuesDeCambio: () => { cargadas.delete('inicio'); if (vista === 'asistencia') cargarAsistencia(); } });
 

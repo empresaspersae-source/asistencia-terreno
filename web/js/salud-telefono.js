@@ -73,7 +73,7 @@ export async function descargarMarcasDelDia(empresaId, fecha = fechaLocal()) {
       id: a.id, empresaId, rutK, rut: a.rut, nombre: a.nombre, trabajadorId: a.trabajadorId, contratistaId: a.contratistaId, contratista: a.contratista,
       fecha, hora: a.hora, timestamp: a.timestamp, estado: 'PRESENTE', metodo: a.metodo, registradoPorNombre: a.registradoPorNombre,
       registradoPorEmail: a.registradoPorEmail, dispositivoId: a.dispositivoId, creadoSinConexion: !!a.creadoSinConexion,
-      syncStatus: SYNC.SYNCED, origenRemoto: true, esquema: 2,
+      syncStatus: SYNC.SYNCED, origenRemoto: true, esquema: 2, busId: a.busId || null,
     });
     if (r?.ok) nuevas++;
   }

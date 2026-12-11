@@ -38,6 +38,7 @@
   <nav class="p-nav" aria-label="Secciones">
     <a href="#inicio" data-vista="inicio">Inicio</a>
     <a href="#asistencia" data-vista="asistencia">Asistencia</a>
+    <a href="#buses" data-vista="buses">Buses</a>
     <a href="#personas" data-vista="personas">Personas</a>
     <a href="#contratistas" data-vista="contratistas">Contratistas</a>
     <a href="#auditoria" data-vista="auditoria">Auditoría</a>
@@ -129,6 +130,26 @@
       </div>
     </section>
 
+    <!-- ======================= BUSES (Modo Bus) ======================= -->
+    <section id="s-buses" class="p-seccion" hidden>
+      <div class="p-barra">
+        <h2 class="p-h2">Buses</h2>
+        <div class="p-rapidos" role="group" aria-label="Día">
+          <button type="button" data-bdia="hoy">Hoy</button><button type="button" data-bdia="ayer">Ayer</button>
+        </div>
+        <label>Día <input id="bDia" type="date"></label>
+        <span id="bEstado" class="nota" aria-live="polite"></span>
+        <span class="p-sep"></span>
+        <button id="bXlsx" class="btn-sec" type="button">Exportar Excel</button>
+      </div>
+      <p class="nota">Cada llegada registrada con el <strong>Modo Bus</strong> del teléfono: cuántas personas bajaron (conteo al cerrar el bus) contra cuántas quedaron registradas en ese bus.
+        Si no cuadra, abre el bus para ver quiénes quedaron y corregir el contratista de todas sus marcas de una vez.</p>
+      <div id="bKpis" class="kpis"></div>
+      <div class="p-tabla-wrap"><table class="p-tabla">
+        <thead><tr><th>Llegada</th><th id="bThEmpresa" hidden>Empresa</th><th>Contratista</th><th>Bus</th><th>Registró</th><th class="num">Registrados</th><th class="num">Bajaron</th><th>Diferencia</th><th></th></tr></thead>
+        <tbody id="bTabla"></tbody></table></div>
+    </section>
+
     <!-- ======================= PERSONAS ======================= -->
     <section id="s-personas" class="p-seccion" hidden>
       <div class="p-barra">
@@ -148,6 +169,7 @@
           <label>Contratista <select id="pCont"></select></label>
           <label>Documentos <select id="pDocs"><option value="">Todos</option><option value="faltan">Faltan obligatorios</option><option value="vencidos">Vencidos o por vencer</option></select></label>
           <span class="p-sep"></span>
+          <button id="pCred" class="btn-sec" type="button" title="Imprimir credenciales con QR de las personas de esta lista">🪪 Credenciales</button>
           <button id="pXlsx" class="btn-sec" type="button">Exportar Excel</button>
         </div>
         <p id="pAvisoRut" class="f-aviso" hidden></p>
@@ -264,6 +286,20 @@
     <div class="f-botones"><button class="btn-sec" type="button" data-cerrar>Cancelar</button><button class="btn-sec btn-ok" type="submit">Guardar corrección</button></div>
   </form></dialog>
   <dialog id="dlgDetalle" class="p-dlg"><div id="detalle"></div><button class="btn-sec" type="button" data-cerrar>Cerrar</button></dialog>
+  <dialog id="dlgBusP" class="p-dlg p-dlg-ancho" aria-label="Detalle del bus"><div id="busDetalle"></div></dialog>
+  <dialog id="dlgCredenciales" class="p-dlg" aria-labelledby="credTitulo">
+    <form id="credForm" class="f-form">
+      <div class="p-dlg-cab"><h2 id="credTitulo">Credenciales con QR</h2><button class="btn-sec" type="button" data-cerrar>Cerrar</button></div>
+      <p id="credQue" class="nota"></p>
+      <label class="f-check"><input id="credSoloNuevas" type="checkbox"> Solo las que aún no tienen credencial</label>
+      <p id="credResumen" class="p-resumen" aria-live="polite"></p>
+      <div class="cred-muestra" aria-hidden="true"><div id="credMuestra"></div></div>
+      <p class="nota">Tamaño tarjeta de crédito, 8 por hoja (carta u oficio). En la ventana de impresión elige la impresora o <em>Guardar como PDF</em>.
+        Plastificadas duran toda la temporada. El QR solo lleva un código: no muestra el RUT a quien lo escanee con otra app.</p>
+      <p class="nota">Si alguien la pierde, se <strong>reemite</strong> desde su ficha: la anterior deja de servir en cuanto los teléfonos se actualizan (con señal).</p>
+      <button id="credImprimir" class="btn-grande" type="submit">Generar e imprimir</button>
+    </form>
+  </dialog>
   <dialog id="dlgDocs" class="p-dlg p-dlg-ancho"><div id="docs"></div></dialog>
   <div id="reporte" class="reporte" aria-hidden="true"></div>
 

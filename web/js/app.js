@@ -15,6 +15,8 @@ import { iniciarMonitorConexion, contarPendientes, sincronizarPendientes, backen
 import { registrarEvento, enviarEventos, descargarMarcasDelDia, estadoAlmacenamiento, liberarFotosEnviadas, colaPendiente, reportarEstado, formatoBytes, VERSION } from './salud-telefono.js';
 import { crearIndice, buscar, resaltar, resaltarRut, rutDesdeCodigo } from './search.js';
 import { escanerDisponible, iniciarEscaner, detenerEscaner } from './scanner.js';
+import { iniciarModoBus } from './modo-bus.js';
+import { busAbierto, descargarFrecuentes } from './bus.js';
 import { fechaLocal, fechaLarga, formatearFecha, escapeHtml, coincide, compactar, generarUUID, validarRut } from './utils.js';
 
 // localStorage SOLO para preferencias simples (nunca asistencias)
@@ -55,6 +57,10 @@ const estado = {
   rapidasPend: [],         // asistencias rápidas de la empresa activa aún sin identificar
   fotoRapida: null,         // foto tomada en el formulario de asistencia rápida (aún sin guardar)
   rapidaActual: null,       // la que se está completando
+  porCredencial: new Map(), // código de credencial (QR impreso) → persona (todas las empresas)
+  busUI: null,              // Modo Bus (pantalla completa)
+  rapidaBusId: null,        // asistencia rápida abierta desde un bus
+  nuevoBus: null,           // persona nueva agregada desde un bus
 };
 
 const $ = (id) => document.getElementById(id);
@@ -89,6 +95,12 @@ async function init() {
     return;
   }
   configurarEventos();
+  estado.busUI = iniciarModoBus({
+    estado, toast, preguntar, marcar: marcarDesdeBus, habilitar: habilitarParaBus, reactivar: reactivarParaBus,
+    abrirRapida: (o) => abrirRapida(o), abrirNuevo: (prefill, o) => abrirNuevo(prefill, o),
+    alCambiarBus: ({ enviar = false } = {}) => { renderBotonBus(); actualizarPendientes(); if (enviar) programarEnvio(800); },
+  });
+  $('btnBus').addEventListener('click', () => estado.busUI.abrir());
   iniciarTema();
   iniciarInstalacion($('btnInstalar'), {
     alInstalar: () => toast('App instalada: ábrela desde el ícono «Asistencia» de tu pantalla de inicio.'),
@@ -116,6 +128,8 @@ async function init() {
   mostrarEspacio();
   if (!estado.usuarioActual) mostrarPantallaSesion(estado.motivoSinSesion);
   else if (!estado.empresaElegida) abrirSelectorEmpresa({ obligatorio: true });
+  renderBotonBus();
+  if (estado.empresaElegida && navigator.onLine) descargarFrecuentes(estado.empresaActiva.id).catch(() => {});
 }
 
 async function obtenerDispositivoId() {
@@ -140,6 +154,8 @@ async function cargarMaestros() {
   const activos = estado.trabajadores.filter(x => x.activo !== false || x.estado === 'BLOQUEADO'); // solo la empresa activa
   estado.indice = crearIndice(activos, estado.contratistas);
   estado.porRut = new Map(activos.map(x => [compactar(x.rut), x]));
+  // Credenciales con QR: se reconocen sin señal (el código viene con la lista de personas)
+  estado.porCredencial = new Map(t.filter(x => x.credencial).map(x => [String(x.credencial).toUpperCase(), x]));
 }
 
 async function cargarAsistenciasHoy() {
@@ -212,11 +228,14 @@ async function elegirEmpresa(id) {
   estado.empresaElegida = true;
   estado.filtro.contratistaId = '';
   aplicarColorEmpresa();
+  estado.busUI?.reiniciar(); // un bus pertenece a una empresa
   await cargarMaestros();
   await cargarAsistenciasHoy();
   await cargarRapidas();
   limpiarBusqueda(false);
   renderTodo();
+  renderBotonBus();
+  if (navigator.onLine) descargarFrecuentes(e.id).catch(() => {});
   confirmar(e.nombre.toUpperCase(), 'Empresa activa', e.color);
   refrescarMarcasRemotas();
   reportarEstado(datosEstado(), { forzar: true });
@@ -328,6 +347,65 @@ async function onPasar(trabajadorId, origen = 'lista') {
   }
 }
 
+/* ---------- Modo Bus: marcar, habilitar y reactivar (la pantalla del bus está en modo-bus.js) ---------- */
+/** Marca a una persona en un bus. Mismas reglas que la lista: una por persona, día y empresa, y alerta si ya está en otra empresa. */
+async function marcarDesdeBus({ trabajador: trab, contratista, metodo, busId }) {
+  if (!estado.usuarioActual) { mostrarPantallaSesion('sin-sesion'); return { cancelado: true }; }
+  await estado.revisarDia();
+  const otras = await presenteEnOtrasEmpresas(trab.rut, estado.fechaHoy, estado.empresaActiva.id);
+  if (otras.length) {
+    const o = otras[0];
+    const ok = await preguntar({
+      titulo: `${trab.nombre} ya está presente hoy en ${nombreEmpresa(o.empresaId).toUpperCase()}`,
+      texto: `Lo marcó ${o.registradoPorNombre} a las ${o.hora.slice(0, 5)}. ¿Registrarlo también en ${estado.empresaActiva.nombre}?`,
+      si: `Sí, registrar en ${estado.empresaActiva.nombre}`, peligro: true,
+    });
+    if (!ok) return { cancelado: true };
+  }
+  const res = await pasarAsistencia({ trabajador: trab, contratista, usuario: estado.usuarioActual, dispositivoId: estado.dispositivoId,
+    empresa: estado.empresaActiva, metodo, busId });
+  if (res?.ok) { estado.asistenciasHoy.set(trab.id, res.registro); canal?.postMessage({ tipo: 'asistencia' }); }
+  else if (res?.duplicado) await cargarAsistenciasHoy();
+  renderChips(); renderResumen(); renderLista();
+  actualizarPendientes();
+  programarEnvio(); // con señal, la marca se envía de inmediato
+  return res;
+}
+
+async function habilitarParaBus(t) {
+  const donde = empresasDe(t).map(i => estado.empresas.find(e => e.id === i)?.nombre || i).join(' y ');
+  const ok = await preguntar({
+    titulo: `${t.nombre} está registrada en ${donde}`,
+    texto: `¿Habilitarla también en ${estado.empresaActiva.nombre} y registrarla en este bus? Seguirá habilitada en ${donde}.`,
+    si: 'Habilitar y registrar', color: estado.empresaActiva.color,
+  });
+  if (!ok) return null;
+  await habilitarEnEmpresa(t.id, estado.empresaActiva.id);
+  await cargarMaestros();
+  await cargarAsistenciasHoy();
+  canal?.postMessage({ tipo: 'maestro' });
+  return estado.trabajadores.find(x => x.id === t.id) || null;
+}
+
+/** Una persona desactivada que llegó a trabajar se reactiva (igual que al identificar una asistencia rápida). */
+async function reactivarParaBus(t) {
+  const n = await actualizarTrabajador(t.id, { activo: true });
+  await cargarMaestros();
+  canal?.postMessage({ tipo: 'maestro' });
+  return estado.trabajadores.find(x => x.id === t.id) || n;
+}
+
+/** Botón grande del Modo Bus: si hay un bus abierto, invita a volver a él. */
+async function renderBotonBus() {
+  const b = $('btnBus');
+  if (!b || !estado.empresaActiva) return;
+  const abierto = estado.empresaElegida ? await busAbierto(estado.empresaActiva.id, estado.fechaHoy).catch(() => null) : null;
+  b.classList.toggle('abierto', !!abierto);
+  $('bbTitulo').textContent = abierto ? `Volver al bus de ${abierto.contratista}` : 'Modo Bus';
+  $('bbSub').textContent = abierto ? `Llegó ${abierto.horaLlegada.slice(0, 5)}${abierto.etiqueta ? ` · ${abierto.etiqueta}` : ''} · sigue abierto: ciérralo con el conteo`
+    : 'Pasar asistencia a la bajada del bus: escanea credenciales sin escribir';
+}
+
 /* ---------- Búsqueda ---------- */
 let busquedaTimer;
 function onBuscar(valor) {
@@ -398,6 +476,7 @@ async function enviarAhora({ avisar = false } = {}) {
     await cargarRapidas();
     renderLista();
     if (estado.vista === 'historial') renderHistorial();
+    estado.busUI?.refrescar();
   }
   await actualizarPendientes();
   reportarEstado(datosEstado());
@@ -444,8 +523,10 @@ async function refrescarMarcasRemotas() {
   refrescando = true;
   try {
     const r = await descargarMarcasDelDia(estado.empresaActiva.id, estado.fechaHoy);
+    descargarFrecuentes(estado.empresaActiva.id).catch(() => {}); // Modo Bus: quiénes vienen seguido (máx. cada 20 min)
     const rr = await descargarRapidas(estado.empresaActiva.id).catch(() => ({ cambios: 0 }));
     if (rr.cambios) await cargarRapidas();
+    if (r.nuevas || r.anuladas || rr.cambios) estado.busUI?.refrescar();
     if (r.nuevas || r.anuladas) {
       await cargarAsistenciasHoy();
       renderChips(); renderResumen(); renderLista();
@@ -535,6 +616,7 @@ async function actualizarPendientes() {
   if (p.contratistas) partes.push(`${p.contratistas} ${p.contratistas === 1 ? 'contratista' : 'contratistas'}`);
   if (p.documentos) partes.push(`${p.documentos} ${p.documentos === 1 ? 'foto' : 'fotos'}`);
   if (p.rapidas) partes.push(`${p.rapidas} ${p.rapidas === 1 ? 'asistencia rápida' : 'asistencias rápidas'}`);
+  if (p.buses) partes.push(`${p.buses} ${p.buses === 1 ? 'bus' : 'buses'}`);
   if (p.trabajadores) partes.push(`${p.trabajadores} ${p.trabajadores === 1 ? 'trabajador nuevo o modificado' : 'trabajadores nuevos o modificados'}`);
   const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes[0];
   const rech = p.asistenciasConError || 0;
@@ -951,14 +1033,15 @@ async function onCerrarSesion() {
 }
 
 /* ---------- Agregar persona nueva ---------- */
-function abrirNuevo(prefill = '') {
+function abrirNuevo(prefill = '', { bus = null } = {}) {
   if (!puedeAgregarTrabajadores(estado.usuarioActual)) { toast('Tu usuario no tiene permiso para agregar trabajadores.', 'aviso'); return; }
+  estado.nuevoBus = bus; // si viene del Modo Bus, al guardar queda registrada en ese bus
   const f = $('formNuevo');
   f.reset();
   $('nuevoError').hidden = true;
   $('nuevoExistente').hidden = true;
   $('nuevoRutEstado').textContent = '';
-  llenarSelectContratistas(estado.filtro.contratistaId);
+  llenarSelectContratistas(bus?.contratistaId || estado.filtro.contratistaId);
   $('nEmpresas').innerHTML = estado.empresas.map(e => `
     <label class="check-empresa" style="--c:${escapeHtml(e.color)}"><input type="checkbox" value="${escapeHtml(e.id)}"
       ${e.id === estado.empresaActiva.id ? 'checked disabled' : ''}> ${escapeHtml(e.nombre)}${e.id === estado.empresaActiva.id ? ' (activa)' : ''}</label>`).join('');
@@ -1115,6 +1198,7 @@ function mostrarExistente(t) {
 
 async function guardarNuevo(e) {
   e.preventDefault();
+  const bus = estado.nuevoBus; // se guarda antes de cerrar el diálogo
   const btn = $('nGuardar');
   btn.disabled = true;
   try {
@@ -1139,7 +1223,9 @@ async function guardarNuevo(e) {
     const falta = faltantes(tiposFoto);
     if (falta.length) setTimeout(() => toast(`Faltan fotos: ${falta.map(f => f.nombre.toLowerCase()).join(' y ')}. Puedes agregarlas después en Trabajadores.`, 'aviso'), 2700);
     canal?.postMessage({ tipo: 'maestro' });
-    if (marcar) {
+    if (marcar && bus && estado.busUI) {
+      await estado.busUI.registrarPorId(r.trabajador.id);
+    } else if (marcar) {
       await onPasar(r.trabajador.id, 'nuevo');
       limpiarBusqueda(false);
     } else {
@@ -1469,8 +1555,10 @@ function configurarEventos() {
   $('nuevoExistente').addEventListener('click', e => {
     const b = e.target.closest('[data-marcar-existente]');
     if (!b) return;
+    const bus = estado.nuevoBus;
     $('dlgNuevo').close();
-    onPasar(b.dataset.marcarExistente, 'nuevo');
+    if (bus && estado.busUI) estado.busUI.registrarPorId(b.dataset.marcarExistente); // vino desde el Modo Bus
+    else onPasar(b.dataset.marcarExistente, 'nuevo');
   });
   $('cerrarDetalle').addEventListener('click', () => $('dlgDetalle').close());
   $('cerrarEscaner').addEventListener('click', () => { detenerEscaner(); $('dlgEscaner').close(); });
@@ -1483,7 +1571,9 @@ function configurarEventos() {
     await cargarAsistenciasHoy();
     renderTodo();
     actualizarPendientes();
+    estado.busUI?.refrescar();
   });
+  $('dlgNuevo').addEventListener('close', () => { estado.nuevoBus = null; });
 }
 
 /* ---------- Asistencia rápida: foto + contratista ahora, RUT y nombre después ---------- */
@@ -1504,12 +1594,13 @@ function renderAvisoRapidas() {
     (hoy === l.length ? ' hoy' : ` (${hoy} de hoy)`) + (l.length === 1 ? '. Ya cuenta como presente; falta su RUT y nombre.' : '. Ya cuentan como presentes; falta su RUT y nombre.');
 }
 
-function abrirRapida() {
+function abrirRapida({ contratistaId = '', busId = null } = {}) {
   if (!estado.usuarioActual) { mostrarPantallaSesion('sin-sesion'); return; }
+  estado.rapidaBusId = busId; // desde el Modo Bus: la rápida cuenta en ese bus
   $('formRapida').reset();
   $('rapidaError').hidden = true;
   const activos = estado.contratistasEmpresa.filter(c => c.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const previo = estado.filtro.contratistaId || pref(PREF_CONT_RAPIDA) || '';
+  const previo = contratistaId || estado.filtro.contratistaId || pref(PREF_CONT_RAPIDA) || '';
   $('rContratista').innerHTML = '<option value="">Elegir contratista…</option>' + activos.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nombre)}</option>`).join('');
   $('rContratista').value = activos.some(c => c.id === previo) ? previo : '';
   estado.fotoRapida = null;
@@ -1554,8 +1645,9 @@ async function guardarRapida(otra) {
   const botones = [$('rGuardarOtra'), $('rGuardar')];
   botones.forEach(b => { b.disabled = true; });
   try {
-    const nueva = await crearRapida({ foto: estado.fotoRapida, contratista: cont, nota, usuario: estado.usuarioActual, dispositivoId: estado.dispositivoId, empresa: estado.empresaActiva });
-    pref(PREF_CONT_RAPIDA, cont.id);
+    const nueva = await crearRapida({ foto: estado.fotoRapida, contratista: cont, nota, usuario: estado.usuarioActual, dispositivoId: estado.dispositivoId,
+      empresa: estado.empresaActiva, busId: estado.rapidaBusId });
+    if (!estado.rapidaBusId) pref(PREF_CONT_RAPIDA, cont.id);
     navigator.vibrate?.(60);
     await cargarRapidas();
     confirmar(`Sin identificar · ${cont.nombre}`, `Presente ${nueva.hora.slice(0, 5)} · completa el RUT después`);
@@ -1735,13 +1827,13 @@ async function onIdentificar(ev) {
 }
 
 function configurarRapidas() {
-  $('btnRapida').addEventListener('click', abrirRapida);
+  $('btnRapida').addEventListener('click', () => abrirRapida());
   $('avisoRapidas').addEventListener('click', abrirListaRapidas);
   $('formRapida').addEventListener('submit', (e) => { e.preventDefault(); guardarRapida(true); });
   $('rGuardar').addEventListener('click', () => guardarRapida(false));
   $('rCancelar').addEventListener('click', () => $('dlgRapida').close());
   $('rFoto').addEventListener('click', (e) => { if (e.target.closest('[data-rapida-foto]')) capturar('rapida', 'RAPIDA'); });
-  $('dlgRapida').addEventListener('close', () => { estado.fotoRapida = null; renderFotoRapida(); });
+  $('dlgRapida').addEventListener('close', () => { estado.fotoRapida = null; estado.rapidaBusId = null; renderFotoRapida(); });
   const cuerpo = $('rapidasCuerpo');
   cuerpo.addEventListener('click', (e) => {
     const c = e.target.closest('[data-completar]'); if (c) return completarRapida(c.dataset.completar);

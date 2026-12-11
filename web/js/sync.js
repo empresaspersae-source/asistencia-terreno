@@ -10,6 +10,7 @@ import { guardarTrabajadoresDescargados } from './trabajadores.js';
 import { guardarContratistasDescargados } from './contratistas.js';
 import { guardarEmpresasDescargadas } from './empresas.js';
 import { enviarRapidas } from './rapidas.js';
+import { enviarBuses } from './bus.js';
 
 export const SYNC_CONFIG = {
   apiBase: CONFIG.apiBase, // se define en js/config.js
@@ -30,17 +31,18 @@ export const backendConfigurado = () => Boolean(SYNC_CONFIG.apiBase);
 /** Registros aún no confirmados por el servidor: asistencias + trabajadores nuevos o modificados. */
 export async function contarPendientes() {
   const c = (store, st) => countByIndex(store, 'syncStatus', st);
-  const [a1, a2, t1, t2, c1, c2, d1, d2, r1, r2, f1] = await Promise.all([
+  const [a1, a2, t1, t2, c1, c2, d1, d2, r1, r2, f1, b1, b2] = await Promise.all([
     c(STORES.ASIS, SYNC.PENDING), c(STORES.ASIS, SYNC.ERROR),
     c(STORES.TRAB, SYNC.PENDING), c(STORES.TRAB, SYNC.ERROR),
     c(STORES.CONT, SYNC.PENDING), c(STORES.CONT, SYNC.ERROR),
     c(STORES.DOCS, SYNC.PENDING), c(STORES.DOCS, SYNC.ERROR),
     c(STORES.RAP, SYNC.PENDING), c(STORES.RAP, SYNC.ERROR), countByIndex(STORES.RAP, 'fotoSync', SYNC.PENDING),
+    c(STORES.BUS, SYNC.PENDING), c(STORES.BUS, SYNC.ERROR),
   ]);
-  // rapidas: asistencias rápidas (o su identificación) aún no enviadas; sus fotos cuentan como fotos
-  const r = { asistencias: a1 + a2, trabajadores: t1 + t2, contratistas: c1 + c2, documentos: d1 + d2 + f1, rapidas: r1 + r2 };
+  // rapidas: asistencias rápidas (o su identificación) aún no enviadas; sus fotos cuentan como fotos · buses: llegadas del Modo Bus
+  const r = { asistencias: a1 + a2, trabajadores: t1 + t2, contratistas: c1 + c2, documentos: d1 + d2 + f1, rapidas: r1 + r2, buses: b1 + b2 };
   // asistenciasConError: el servidor las rechazó (ej. "ya registrado ese día por otro dispositivo"); se reintentan igual
-  return { ...r, asistenciasConError: a2, total: r.asistencias + r.trabajadores + r.contratistas + r.documentos + r.rapidas };
+  return { ...r, asistenciasConError: a2, total: r.asistencias + r.trabajadores + r.contratistas + r.documentos + r.rapidas + r.buses };
 }
 
 export function iniciarMonitorConexion(callback) {
@@ -76,8 +78,11 @@ export async function sincronizarPendientes() {
     if (a.detenido) return { enviados: c.confirmados + t.confirmados + a.confirmados, motivo: a.detenido };
     // Asistencias rápidas (foto + contratista) y su identificación; su foto va junto a ellas
     const r = await enviarRapidas();
-    const base = c.confirmados + t.confirmados + a.confirmados + r.confirmados;
-    if (r.detenido && r.detenido !== 'sin-conexion') return { enviados: base, motivo: r.detenido };
+    if (r.detenido && r.detenido !== 'sin-conexion') return { enviados: c.confirmados + t.confirmados + a.confirmados + r.confirmados, motivo: r.detenido };
+    // Modo Bus: llegadas de bus y su conteo (después de las marcas, que son lo más importante)
+    const b = await enviarBuses();
+    const base = c.confirmados + t.confirmados + a.confirmados + r.confirmados + b.confirmados;
+    if (b.detenido && b.detenido !== 'sin-conexion') return { enviados: base, motivo: b.detenido };
     // Las fotos van al final: son lo más pesado y no deben atrasar las asistencias
     const d = await enviarDocumentos(token);
     await liberarEspacio();

@@ -81,6 +81,12 @@
         <p id="infoResultados" class="info-resultados" aria-live="polite"></p>
       </div>
 
+      <button id="btnBus" class="btn-bus" type="button" aria-haspopup="dialog">
+        <span class="bb-icono" aria-hidden="true">🚌</span>
+        <span class="bb-txt"><span id="bbTitulo" class="bb-t">Modo Bus</span><span id="bbSub" class="bb-s">Pasar asistencia a la bajada del bus: escanea credenciales sin escribir</span></span>
+        <span class="bb-flecha" aria-hidden="true">›</span>
+      </button>
+
       <div id="confirmacion" class="confirmacion" role="status" aria-live="assertive"></div>
 
       <div class="resumen">
@@ -359,6 +365,83 @@
     <p class="nota">Queda como una app más en la pantalla de inicio: abre a pantalla completa y funciona sin señal.</p>
     <ol id="instalarPasos" class="pasos-instalar"></ol>
     <button id="cerrarInstalar" class="btn-grande" type="button">Entendido</button>
+  </dialog>
+
+  <!-- MODO BUS: pasar asistencia en la bajada del bus (pantalla completa) -->
+  <dialog id="dlgBus" class="dlg-bus" aria-labelledby="busTitulo">
+    <!-- 1. Elegir el contratista del bus -->
+    <section id="busElegir" class="bus-paso">
+      <header class="bus-cab">
+        <h2 id="busTitulo">🚌 Llegó un bus</h2>
+        <button type="button" class="btn-sec bus-salir" data-bus-salir>Salir</button>
+      </header>
+      <div class="bus-cuerpo">
+        <p class="nota">Toca el <strong>contratista del bus</strong>. Todo lo que registres en este bus queda con ese contratista.</p>
+        <label class="campo" for="busEtiqueta">Patente o N° del bus <span class="opcional">(opcional)</span></label>
+        <input id="busEtiqueta" class="input-simple" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ej: ABCD12 o Bus 3">
+        <input id="busContBuscar" class="input-simple" type="search" autocomplete="off" placeholder="Buscar contratista" aria-label="Buscar contratista">
+        <ul id="busContLista" class="bus-conts"></ul>
+        <div id="busHoy"></div>
+      </div>
+    </section>
+
+    <!-- 2. Registrar: la cámara lee una credencial tras otra -->
+    <section id="busRegistrar" class="bus-paso" hidden>
+      <header class="bus-cab bus-cab-reg">
+        <div class="bus-quien">
+          <strong id="busCont"></strong>
+          <span class="bus-sub"><span id="busSub"></span> · <button type="button" id="busCambiarCont" class="bus-link">cambiar</button></span>
+        </div>
+        <div class="bus-cuenta" aria-live="polite"><strong id="busCuenta">0</strong><span>registrados</span></div>
+        <button type="button" class="btn-sec bus-salir" data-bus-salir>Salir</button>
+      </header>
+      <div id="busCambiar" class="bus-cambiar" hidden>
+        <label class="campo" for="busCambiarSel">El bus es de</label>
+        <select id="busCambiarSel"></select>
+        <button type="button" id="busCambiarNo" class="btn-sec">Cancelar</button>
+      </div>
+      <div id="busAviso" class="bus-aviso" hidden></div>
+      <div id="busVisor" class="bus-visor">
+        <video id="busVideo" playsinline muted></video>
+        <span class="bus-marco" aria-hidden="true"></span>
+        <p id="busCamMsg" class="bus-cam-msg" hidden></p>
+        <div id="busFlash" class="bus-flash" role="status" aria-live="assertive"></div>
+        <div class="bus-ctrl">
+          <button type="button" id="busLinterna" class="bus-ctrl-b" hidden aria-pressed="false" aria-label="Linterna">🔦</button>
+          <button type="button" id="busSonido" class="bus-ctrl-b" aria-pressed="true" aria-label="Sonido">🔊</button>
+          <button type="button" id="busCamara" class="bus-ctrl-b" aria-pressed="true" aria-label="Apagar cámara">📷</button>
+        </div>
+      </div>
+      <p id="busUltimo" class="bus-ultimo" aria-live="polite"></p>
+      <div class="bus-buscar">
+        <input id="busBuscar" type="search" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+          placeholder="¿Sin credencial? Escribe 2 o 3 letras o el RUT" aria-label="Buscar persona por nombre o RUT">
+        <button id="busLimpiar" class="btn-limpiar" type="button" aria-label="Borrar búsqueda">✕</button>
+      </div>
+      <div class="seg bus-seg" role="group" aria-label="Lista">
+        <button type="button" data-bus-ver="faltan" aria-pressed="true">Sin registrar <span id="busNFaltan"></span></button>
+        <button type="button" data-bus-ver="registrados" aria-pressed="false">En este bus <span id="busNReg"></span></button>
+      </div>
+      <ul id="busLista" class="lista lista-filas bus-lista"></ul>
+      <footer class="bus-pie">
+        <button type="button" id="busRapida" class="btn-sec">📷 Sin credencial</button>
+        <button type="button" id="busCerrar" class="btn-grande">Cerrar bus</button>
+      </footer>
+    </section>
+
+    <!-- 3. Cerrar el bus con el conteo -->
+    <section id="busCierre" class="bus-paso" hidden>
+      <header class="bus-cab"><h2 id="busCierreTitulo">Cerrar bus</h2></header>
+      <div class="bus-cuerpo">
+        <p id="busCierreDatos" class="conf-datos"></p>
+        <label class="campo" for="busConteo">¿Cuántas personas bajaron del bus?</label>
+        <input id="busConteo" class="bus-conteo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="0">
+        <p id="busDif" class="bus-dif" aria-live="polite"></p>
+        <button type="button" id="busGuardarCierre" class="btn-grande">Cerrar bus</button>
+        <button type="button" id="busVolver" class="btn-sec bus-volver">Volver a registrar</button>
+      </div>
+    </section>
+    <div id="busToast" class="toast bus-toast" role="status" aria-live="polite"></div>
   </dialog>
 
   <dialog id="dlgPregunta" class="dlg-pregunta" aria-labelledby="pTitulo">

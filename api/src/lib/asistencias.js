@@ -8,7 +8,8 @@ const { UUID, FECHA, HORA, TS_LOCAL, normalizarRut, rutClave, texto, idValido } 
 const { EMPRESA_POR_DEFECTO, empresaExiste, listarEmpresas } = require('./empresas');
 const { auditar, quien } = require('./auditoria');
 
-const METODOS = new Set(['MANUAL', 'CARNET', 'QR', 'KIOSCO', 'IMPORTADO', 'RAPIDA']); // IMPORTADO: sistema anterior · RAPIDA: foto + contratista, identificada después
+// IMPORTADO: sistema anterior · RAPIDA: foto + contratista, identificada después · CREDENCIAL: QR de la credencial personal (Modo Bus)
+const METODOS = new Set(['MANUAL', 'CARNET', 'QR', 'KIOSCO', 'IMPORTADO', 'RAPIDA', 'CREDENCIAL']);
 const pkMes = (empresa, fecha) => `${empresa}_${fecha.slice(0, 4)}${fecha.slice(5, 7)}`;
 const rkDia = (fecha, rutK) => `${fecha}_${rutK}`;
 
@@ -38,6 +39,7 @@ function entidad(a, empresa, enviadoPorId) {
     estado: a.estado, metodo: METODOS.has(a.metodo) ? a.metodo : 'MANUAL', validacion: 'VALIDADA',
     registradoPorId: a.registradoPorId, registradoPorNombre: a.registradoPorNombre, registradoPorEmail: texto(a.registradoPorEmail, 256) || '',
     enviadoPorId: enviadoPorId || '', dispositivoId: texto(a.dispositivoId, 64) || '', creadoSinConexion: !!a.creadoSinConexion,
+    busId: UUID.test(a.busId || '') ? a.busId : '', // Modo Bus: llegada (bus) en que se registró
     anulada: false, recibidoEnUtc: new Date().toISOString(),
   };
 }
@@ -213,6 +215,7 @@ async function consultarAsistencias(empresas, desde, hasta) {
     anuladaMotivo: a.anuladaMotivo || null, anuladaPorNombre: a.anuladaPorNombre || null, anuladaEn: a.anuladaEn || null,
     registradoPorId: a.registradoPorId, registradoPorNombre: a.registradoPorNombre, registradoPorEmail: a.registradoPorEmail || null,
     dispositivoId: a.dispositivoId || null, creadoSinConexion: !!a.creadoSinConexion, recibidoEnUtc: a.recibidoEnUtc, alertaQr: a.alertaQr || null,
+    busId: a.busId || null,
     contratistaOriginal: a.contratistaCorregidoEn ? (a.contratistaOriginal || '') : null, contratistaCorregidoEn: a.contratistaCorregidoEn || null,
     contratistaCorregidoPorNombre: a.contratistaCorregidoPorNombre || null, contratistaMotivo: a.contratistaMotivo || null,
   })).sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora));
@@ -222,7 +225,34 @@ async function consultarAsistencias(empresas, desde, hasta) {
 const COLUMNAS = ['id', 'empresaId', 'fecha', 'hora', 'timestamp', 'trabajadorId', 'rut', 'nombre', 'contratistaId', 'contratista',
   'metodo', 'registradoPorNombre', 'registradoPorEmail', 'dispositivoId', 'creadoSinConexion', 'recibidoEnUtc',
   'anulada', 'anuladaMotivo', 'anuladaPorNombre', 'anuladaEn', 'alertaQr',
-  'contratistaOriginal', 'contratistaCorregidoEn', 'contratistaCorregidoPorNombre', 'contratistaMotivo'];
+  'contratistaOriginal', 'contratistaCorregidoEn', 'contratistaCorregidoPorNombre', 'contratistaMotivo', 'busId'];
 const aTabla = (lista) => ({ columnas: COLUMNAS, filas: lista.map(a => COLUMNAS.map(c => a[c] ?? null)) });
 
-module.exports = { aTabla, COLUMNAS, validarAsistencia, recibirAsistencias, anularAsistencia, corregirContratista, consultarAsistencias, entidad, guardarUna, pkMes, rkDia, meses, METODOS };
+/** Fecha de hoy en Chile (AAAA-MM-DD). */
+const hoyChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+function sumarDias(f, n) { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+/**
+ * Modo Bus: quiénes vinieron en los últimos días y con qué contratista (el de su última marca).
+ * Sirve para ordenar la lista de cada bus: arriba los que vienen siempre. Lee solo 4 columnas de 1 o 2 meses.
+ * @returns {{desde, hasta, dias, personas: [rutK, diasPresente, ultimaFecha, contratistaIdUltimo][]}}
+ */
+async function frecuentes(empresa, { dias = 14, hasta = hoyChile() } = {}) {
+  const n = Math.min(31, Math.max(1, Math.floor(Number(dias)) || 14));
+  const desde = sumarDias(hasta, -(n - 1));
+  const t = await tabla(NOMBRES.ASIS2);
+  const filas = (await Promise.all(meses(desde, hasta).map(mes => listar(t,
+    odata`PartitionKey eq ${pkMes(empresa, mes + '-01')} and RowKey ge ${desde + '_'} and RowKey lt ${hasta + '`'}`,
+    ['rutK', 'fecha', 'contratistaId', 'anulada'])))).flat();
+  const m = new Map();
+  for (const a of filas) {
+    if (a.anulada || !a.rutK) continue;
+    const x = m.get(a.rutK) || { dias: new Set(), ultimo: '', contratistaId: '' };
+    x.dias.add(a.fecha);
+    if (a.fecha >= x.ultimo) { x.ultimo = a.fecha; x.contratistaId = a.contratistaId || ''; }
+    m.set(a.rutK, x);
+  }
+  return { desde, hasta, dias: n, personas: [...m].map(([k, x]) => [k, x.dias.size, x.ultimo, x.contratistaId]) };
+}
+
+module.exports = { frecuentes, hoyChile, sumarDias, aTabla, COLUMNAS, validarAsistencia, recibirAsistencias, anularAsistencia, corregirContratista, consultarAsistencias, entidad, guardarUna, pkMes, rkDia, meses, METODOS };

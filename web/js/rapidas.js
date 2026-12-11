@@ -11,7 +11,7 @@ export const ESTADO = { PENDIENTE: 'PENDIENTE', IDENTIFICADA: 'IDENTIFICADA', DE
 const api = (ruta, opciones = {}) => fetch(CONFIG.apiBase + ruta, { credentials: 'include', cache: 'no-store', ...opciones });
 
 /** Guarda una asistencia rápida (sin RUT). Resuelve cuando quedó escrita en el teléfono. */
-export async function crearRapida({ foto, contratista, nota = '', usuario, dispositivoId, empresa }) {
+export async function crearRapida({ foto, contratista, nota = '', usuario, dispositivoId, empresa, busId = null }) {
   if (!empresa?.id) throw new Error('Elige la empresa.');
   if (!contratista?.id) throw new Error('Elige el contratista.');
   if (!usuario) throw new Error('No hay sesión iniciada.');
@@ -21,7 +21,7 @@ export async function crearRapida({ foto, contratista, nota = '', usuario, dispo
     fecha: fechaLocal(ahora), hora: horaLocal(ahora), timestamp: timestampLocal(ahora), timestampUTC: ahora.toISOString(),
     contratistaId: contratista.id, contratista: contratista.nombre, nota: String(nota || '').trim().slice(0, 300),
     registradoPorId: usuario.id, registradoPorNombre: usuario.nombre, registradoPorEmail: usuario.email || null,
-    dispositivoId: dispositivoId || null, creadoSinConexion: !navigator.onLine,
+    dispositivoId: dispositivoId || null, creadoSinConexion: !navigator.onLine, busId: busId || null,
     estado: ESTADO.PENDIENTE, syncStatus: SYNC.PENDING,
     // Foto (opcional): la completa se envía aparte; la miniatura se queda para la lista
     blob: foto?.blob || null, miniatura: foto?.miniatura || null, sha256: foto?.sha256 || null, fotoBytes: foto?.bytes || 0,
@@ -57,6 +57,7 @@ export async function identificarRapida(rapida, { trabajador, contratista }, usu
     estado: 'PRESENTE', metodo: 'RAPIDA',
     registradoPorId: actual.registradoPorId, registradoPorNombre: actual.registradoPorNombre, registradoPorEmail: actual.registradoPorEmail || null,
     syncStatus: SYNC.PENDING, sincronizado: false, dispositivoId: actual.dispositivoId, creadoSinConexion: !!actual.creadoSinConexion, esquema: 2,
+    busId: actual.busId || null,
   });
   const resultado = res?.ok ? 'ASISTENCIA_CREADA' : 'YA_TENIA_MARCA';
   await put(STORES.RAP, { ...actual, estado: ESTADO.IDENTIFICADA, rut: trabajador.rut, nombre: trabajador.nombre, trabajadorId: trabajador.id,

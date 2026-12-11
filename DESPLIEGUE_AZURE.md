@@ -1,3 +1,37 @@
+# Versión 3.5.0 — Modo Bus y credenciales con QR (11 de diciembre de 2026)
+
+Para que la asistencia se tome **en la bajada del bus**, sin escribir y sin que nadie se salte el registro.
+
+## Cómo se usa
+1. **Panel → Personas** (filtrar por contratista) **→ 🪪 Credenciales → Generar e imprimir.** Salen 8 por hoja, tamaño
+   tarjeta de crédito, con nombre, RUT, contratista y un QR. También desde la ficha del contratista (🪪 Credenciales) o
+   desde la ficha de una persona (reimprimir con el mismo código, o **reemitir** si la perdió: la anterior deja de servir).
+2. **Teléfono → 🚌 Modo Bus →** tocar el contratista del bus (y la patente, si se quiere).
+3. La cámara queda abierta: cada persona muestra su credencial al bajar → **bip, vibración y su nombre en grande**.
+   También lee el QR de la cédula. Quien no la trae: se escriben 2 o 3 letras en la lista de su gente de siempre
+   (los que más vienen arriba), o **Sin credencial** (foto). Todo queda con el contratista y el número del bus.
+4. **Cerrar bus:** se escribe cuántas personas bajaron. La app dice si cuadra o cuántos faltan; la diferencia queda anotada.
+5. **Panel → Buses:** cada llegada con su conteo contra las marcas hechas en ese bus. Si se eligió mal el contratista
+   del bus, desde el detalle se corrige el contratista de todas sus marcas de una vez (con motivo, queda en Auditoría).
+   En **Inicio** aparece una alerta si un bus no cuadra o quedó abierto.
+
+## Qué cambia y qué no
+- Las marcas del Modo Bus son marcas normales (mismas reglas: una por persona, día y empresa). Llevan el método
+  (CREDENCIAL, CARNET o MANUAL) y el bus en que se hicieron. Lo anterior no cambia.
+- Si la app ve que casi todos los registrados venían con otro contratista, pregunta si el bus es de ese contratista.
+- Funciona sin señal (también el lector de QR). Los buses se envían solos con lo demás.
+- iPhone y teléfonos sin lector integrado usan un lector incluido en la app (jsQR); en Chrome de Android se usa el del teléfono.
+
+## Datos nuevos (solo se agregan; las tablas se crean solas)
+- Tabla **Buses** (PK `empresa_AAAAMM`, RK `fecha_id`): llegada, contratista, patente, quién registró, conteo y estado.
+- Tabla **Credenciales** (PK `K`, RK código): garantiza que cada código sea único y guarda las reemplazadas (revocadas).
+- En **Personas**: `credencial`, `credencialVersion`, `credencialEmitidaEn`. En **AsistenciasV2** y **AsistenciasRapidas**: `busId`.
+- Rutas: `POST /api/v2/buses/lote`, `GET /api/v2/buses`, `GET /api/v2/frecuentes`, `POST /api/v2/credenciales/emitir` (con sesión).
+
+## Prueba en terreno
+- Imprimir las credenciales de un contratista y plastificarlas. Probar un bus completo: escanear, buscar a uno sin
+  credencial, una "Sin credencial" y cerrar con el conteo. Revisar el bus en **Panel → Buses**.
+
 # Versión 3.4.1 — Corregir el contratista de marcas ya hechas (2 de diciembre de 2026)
 
 ## Cómo se usa

@@ -123,6 +123,9 @@ const servidor = {
   identificarRapida: (datos) => enviar('/v2/rapidas/identificar', datos),
   descartarRapida: (datos) => enviar('/v2/rapidas/descartar', datos),
   urlFotoRapida: async (r) => `${CONFIG.apiBase}/v2/rapidas/foto/${encodeURIComponent(r.empresaId)}/${r.fecha}/${r.id}`,
+  // Modo Bus y credenciales con QR
+  buses: (emp, d, h) => api(`/v2/buses?empresa=${emp}&desde=${d}&hasta=${h}`),
+  emitirCredenciales: (datos) => enviar('/v2/credenciales/emitir', datos),
 };
 
 /* ---------------- Fuente: este navegador (vista previa) ---------------- */
@@ -348,7 +351,32 @@ const local = {
     return { ok: true };
   },
   urlFotoRapida: async (r) => { const x = await get(STORES.RAP, r.id); return x && (x.blob || x.miniatura) ? URL.createObjectURL(x.blob || x.miniatura) : ''; },
+  buses: async (emp, d, h) => (await getAll(STORES.BUS))
+    .filter(b => b.fecha >= d && b.fecha <= h && (emp === TODAS || b.empresaId === emp))
+    .map(({ syncStatus, ...b }) => ({ ...b, registradosTelefono: b.registrados || 0 }))
+    .sort((a, b) => (a.fecha + a.horaLlegada).localeCompare(b.fecha + b.horaLlegada)),
+  emitirCredenciales: async ({ ruts, reemitir = false, motivo = '' }) => {
+    if (reemitir && !motivo) throw new Error('Indica por qué se reemite (ej: la perdió)');
+    const todos = await getAll(STORES.TRAB);
+    const credenciales = [], errores = [];
+    for (const k of ruts) {
+      const t = todos.find(x => rutClave(x.rut) === k);
+      if (!t) { errores.push({ rutK: k, motivo: 'La persona no existe' }); continue; }
+      if (t.credencial && !reemitir) { credenciales.push({ rutK: k, credencial: t.credencial, version: t.credencialVersion || 1, nueva: false }); continue; }
+      const version = (t.credencialVersion || 0) + 1, credencial = codigoCredencial();
+      await put(STORES.TRAB, { ...t, credencial, credencialVersion: version, credencialEmitidaEn: ahora() });
+      credenciales.push({ rutK: k, credencial, version, nueva: true });
+    }
+    return { credenciales, errores };
+  },
 };
+
+/** Código de credencial (vista previa): 8 caracteres sin I, L, O ni U, igual que el servidor. */
+function codigoCredencial() {
+  const A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', b = new Uint8Array(8);
+  crypto.getRandomValues(b);
+  return [...b].map(x => A[x & 31]).join('');
+}
 
 /** Etiquetas de la bitácora (las mismas que entrega el servidor). */
 export const TIPOS_AUDITORIA = {
@@ -359,6 +387,7 @@ export const TIPOS_AUDITORIA = {
   DOCUMENTO_VENCIMIENTO: 'Vencimiento de documento', INICIO_SESION: 'Inicio de sesión (teléfono)', CIERRE_SESION: 'Cierre de sesión (teléfono)',
   INICIO_SESION_PANEL: 'Inicio de sesión (panel)', CAMBIO_EMPRESA: 'Cambio de empresa', IMPORTACION: 'Importación', MIGRACION: 'Migración',
   RAPIDA_REGISTRADA: 'Asistencia rápida (sin identificar)', RAPIDA_IDENTIFICADA: 'Asistencia rápida identificada', RAPIDA_DESCARTADA: 'Asistencia rápida descartada',
+  BUS_CERRADO: 'Bus cerrado (conteo)', CREDENCIALES_EMITIDAS: 'Credenciales emitidas', CREDENCIAL_REEMITIDA: 'Credencial reemitida',
 };
 
 export const fuente = conServidor ? servidor : local;
@@ -426,7 +455,7 @@ export function estadoVencimiento(vence, hoy = fechaLocal()) {
 }
 
 export const ALERTAS_QR = { PRIMERA_VEZ: 'Primera vez con QR (cédula registrada ese día)', MISMO_CELULAR: 'Mismo celular que marcó a otra persona' };
-export const METODOS = { MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco', IMPORTADO: 'Sistema anterior', RAPIDA: 'Asistencia rápida (foto)' };
+export const METODOS = { MANUAL: 'Manual', CARNET: 'Carnet', QR: 'QR autoservicio', KIOSCO: 'Kiosco', IMPORTADO: 'Sistema anterior', RAPIDA: 'Asistencia rápida (foto)', CREDENCIAL: 'Credencial (Modo Bus)' };
 export const ESTADOS = { ACTIVO: 'Activo', INACTIVO: 'Inactivo', BLOQUEADO: 'Bloqueado', FUSIONADA: 'Fusionada' };
 export const TIPOS_DOC_CONT = { CONTRATO: 'Contrato', F30: 'Certificado F30', F30_1: 'Certificado F30-1', SEGURO: 'Seguro / mutual', OTRO: 'Otro' };
 

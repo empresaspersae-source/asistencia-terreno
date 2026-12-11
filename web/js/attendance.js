@@ -8,7 +8,7 @@ export const SYNC = { PENDING: 'PENDING', SYNCED: 'SYNCED', ERROR: 'ERROR' };
  * Crea UN registro nuevo e independiente de asistencia.
  * Copia (snapshot) los datos del trabajador y contratista TAL COMO ESTÁN AHORA.
  */
-export async function pasarAsistencia({ trabajador, contratista, usuario, dispositivoId, empresa, metodo = 'MANUAL' }) {
+export async function pasarAsistencia({ trabajador, contratista, usuario, dispositivoId, empresa, metodo = 'MANUAL', busId = null }) {
   if (!trabajador) throw new Error('Falta el trabajador.');
   if (!empresa?.id) throw new Error('Elige la empresa para la que pasas asistencia.');
   if (trabajador.estado === 'BLOQUEADO') throw new Error(`${trabajador.nombre} está bloqueado: ${trabajador.motivoEstado || 'por administración'}. Habla con el administrador.`);
@@ -32,7 +32,8 @@ export async function pasarAsistencia({ trabajador, contratista, usuario, dispos
     timestamp: timestampLocal(ahora),
     timestampUTC: ahora.toISOString(),
     estado: 'PRESENTE',
-    metodo,                          // MANUAL | CARNET | QR | KIOSCO
+    metodo,                          // MANUAL | CARNET | QR | KIOSCO | CREDENCIAL
+    busId: busId || null,            // Modo Bus: llegada (bus) en que se registró
     registradoPorId: usuario.id,
     registradoPorNombre: usuario.nombre,
     registradoPorEmail: usuario.email || null,

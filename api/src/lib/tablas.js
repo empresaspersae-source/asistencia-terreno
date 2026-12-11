@@ -29,6 +29,10 @@ const NOMBRES = {
   RAP: 'AsistenciasRapidas',    // PK empresa_AAAAMM  RK AAAA-MM-DD_id
   // QR de autoservicio: qué celular marcó a quién cada día (alerta "mismo celular")
   QRC: 'QrCelulares',           // PK AAAA-MM-DD  RK dispositivo_rutK
+  // Modo Bus: cada llegada de bus (contratista, hora, quién registró) y cuántas personas bajaron
+  BUS: 'Buses',                 // PK empresa_AAAAMM  RK AAAA-MM-DD_id
+  // Credencial personal con QR: el código es único (la clave lo garantiza) y las reemplazadas quedan revocadas
+  CRED: 'Credenciales',         // PK 'K'        RK código (8 caracteres) → rutK
 };
 
 function cadena() {

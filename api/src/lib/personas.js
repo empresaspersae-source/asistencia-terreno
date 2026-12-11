@@ -111,6 +111,8 @@ function haciaTelefono(p) {
     activo: p.estado === 'ACTIVO', estado: p.estado || 'ACTIVO', motivoEstado: p.motivoEstado || '',
     fusionadaEn: p.fusionadaEn || null, fusionadas: aLista(p.fusionadas), distintas: aLista(p.distintas), empresas: aLista(p.empresas), origen: p.origen,
     idsLegacy: aLista(p.idsLegacy), actualizadoEn: p.actualizadoEn, creadoPorNombre: p.creadoPorNombre || null, creadoEn: p.creadoEn || null,
+    // Credencial con QR (Modo Bus): el teléfono la reconoce sin señal con este código
+    credencial: p.credencial || null, credencialVersion: p.credencialVersion || 0, credencialEmitidaEn: p.credencialEmitidaEn || null,
   };
 }
 
