@@ -49,6 +49,12 @@
       "headers": {
         "Cache-Control": "no-cache"
       }
+    },
+    {
+      "route": "/transporte.html",
+      "headers": {
+        "Cache-Control": "no-cache"
+      }
     }
   ],
   "globalHeaders": {
